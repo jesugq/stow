@@ -14,14 +14,14 @@ root: areas/plans
 load: -
 need: 04-REFINE.md
 prev: plan-refine
-curr: Plan execute
+curr: plan-execute
 next: none
 sect: heading
 ```
 
 `load` and `next` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/05-EXECUTE.md`.
 
-One message that asks for the document, or agrees to it, does the whole pass. Any wording counts. A turn that only runs commands writes nothing. Read `$DIR/03-DEFINE.md`, `$DIR/02-PRIORITIZE.md`, and `$DIR/04-REFINE.md` once. Resolved prioritize pins override conflicting define or refine text.
+One message that asks for the document, or agrees to it, does the whole pass. Any wording counts. A turn that only runs commands writes nothing. Read `$DIR/03-DEFINE.md`, `$DIR/02-PRIORITIZE.md`, and `$DIR/04-REFINE.md` once. Resolved plan-prioritize pins override conflicting plan-define or plan-refine text.
 
 Do not write partial final output in multiple passes unless the user asked for a revision. Create `05-EXECUTE.md` when it is absent. Write it once per pass at the end.
 
@@ -32,7 +32,7 @@ The file structure is:
 
 `# AA` must verify:
 - `doc_type` is resolved to one of `prd`, `tdd`, or `issue`
-- all `Blocking` refine pins are resolved
+- all `Blocking` plan-refine pins are resolved
 - required section map for selected `doc_type` is satisfied
 
 If `# AA` fails, stop after `# AA` and list what is missing.

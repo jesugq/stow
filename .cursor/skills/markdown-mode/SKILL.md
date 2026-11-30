@@ -29,14 +29,14 @@ root: ~/.cursor/markdown-mode
 load: -
 need: -
 prev: none
-curr: Markdown
+curr: markdown
 next: none
 sect: file
 ```
 
 `verb` is the word immediately after the mode command. `new`, `load`, and `next` are accepted. Anything else, including no word, prints `refused` and stops. That reply has no folder, no file, and no ack. A caller may accept a subset. A verb outside that subset is `refused`.
 
-`root` is the parent of the conversation folders. Callers write `areas/snaps`, `areas/codes`, or `areas/plans`. The mode shell uses `root` only to place the folder. Pass that string unchanged. `load` is `-`, or a file name the folder must contain. `-` requires no markdown file. `NN` means a file named `[0-9][0-9].md`. `need` is a markdown file `next` requires, or `-`. `prev` is the previous skill, or `none`. `curr` is the skill in use. `next` is the following skill, or `none`. `[sdlc]` joins `prev`, `curr`, and `next` with ` -> `. Always print `[sdlc]`. `sect` is `file` or `heading`.
+`root` is the parent of the conversation folders. Callers write `areas/snaps`, `areas/codes`, or `areas/plans`. The mode shell uses `root` only to place the folder. Pass that string unchanged. `load` is `-`, or a file name the folder must contain. `-` requires no markdown file. `NN` means a file named `[0-9][0-9].md`. `need` is a markdown file `next` requires, or `-`. `prev` is the previous skill, or `none`. `curr` is the skill in use. `next` is the following skill, or `none`. `prev`, `curr`, and `next` use kebab-case. `[sdlc]` joins `prev`, `curr`, and `next` with ` -> `. Always print `[sdlc]`. `sect` is `file` or `heading`.
 
 `$DIR` is `<root>/<folder>`. The folder name is `YYYY-MM-DD_Name`. One example is `2026-11-26_Passkey_error`. The date is the local calendar date. The name is the argument to `new`. Turn each space in that name into `_` before the shell, so `dir` is one token and the path needs no quotes. After that, the name matches `[A-Za-z0-9][A-Za-z0-9_-]*`. A slash, a quote, or any other character outside that set prints `refused`. The folder name does not contain the conversation id.
 
@@ -81,7 +81,7 @@ Example, as plain lines:
 [time] Nov 26, 07:02 PM | 4m 12s
 [make] Headings 01
 [edit] Headings 02, 03
-[sdlc] none -> Perform -> none
+[sdlc] none -> snap-perform -> none
 [name] 2026-11-23_Passkey_error
 
 ## Only the command

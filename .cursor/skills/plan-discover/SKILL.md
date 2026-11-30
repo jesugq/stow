@@ -14,7 +14,7 @@ root: areas/plans
 load: -
 need: -
 prev: none
-curr: Plan discover
+curr: plan-discover
 next: plan-prioritize
 sect: heading
 ```

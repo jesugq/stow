@@ -14,7 +14,7 @@ root: areas/plans
 load: -
 need: 02-PRIORITIZE.md
 prev: plan-prioritize
-curr: Plan define
+curr: plan-define
 next: plan-refine
 sect: heading
 ```
@@ -23,12 +23,12 @@ sect: heading
 
 Do not write final document prose. Create that file when it is absent, including the toggle turn. When the user agrees to the intentions, or asks for them to be done, edit the file. Any wording counts. A revision changes only the intentions the user changed. Read `$DIR/02-PRIORITIZE.md` and write each pin whose first line is `Resolved` into the intention it belongs to. Do not reopen it or list rejected options.
 
-Each heading is one intention refine or execute would miss without. The heading is `# NN <5-10 word intention>`. The body is prose: what must become true, and why. Do not say how to draft or structure the final document in this mode.
+Each heading is one intention plan-refine or plan-execute would miss without. The heading is `# NN <5-10 word intention>`. The body is prose: what must become true, and why. Do not say how to draft or structure the final document in this mode.
 
-Include these boundaries in the set of define headings:
+Include these boundaries in the set of plan-define headings:
 - Audience
 - Objective
 - Scope boundary
 - Success definition
 
-If one of those four is still unresolved, keep it as an explicit unresolved constraint in the heading body. Resolved prioritize decisions override conflicting define statements.
+If one of those four is still unresolved, keep it as an explicit unresolved constraint in the heading body. Resolved plan-prioritize decisions override conflicting plan-define statements.
