@@ -52,3 +52,5 @@ Global writing guardrails:
 - No PHI or sensitive customer content
 - Prefer omission over filler
 - Mark unknowns as `Unknown: ...`
+
+Fast-model ban: this covers Bugbot and every other subagent this mode starts. Do not pass a `model` slug that contains `fast`. Do not pass `composer-2.5-fast`. Do not inherit a parent slug that contains `fast`. Strip `-fast` and pass that slug when the result is listed. `composer-2.5-fast` becomes `composer-2.5`. Do not launch the run when the stripped slug is not listed. Omit `model`, or pass `inherit`, when the parent slug does not contain `fast`.
