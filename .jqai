@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-ai() {
+function ai() {
   [ -n "${ZSH_VERSION:-}" ] && setopt LOCAL_OPTIONS KSH_ARRAYS
   local csv="$HOME/.config/stow/.config/ai/providers.csv"
   local -a displays commands labels
@@ -33,7 +33,7 @@ ai() {
   done
 }
 
-airld() {
+function airld() {
   [ -n "${ZSH_VERSION:-}" ] && setopt LOCAL_OPTIONS KSH_ARRAYS
   local csv="$HOME/.config/stow/.config/ai/providers.csv"
   local -a rows displays
