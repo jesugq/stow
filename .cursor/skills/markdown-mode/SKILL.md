@@ -73,14 +73,14 @@ The first stdout line decides the reply.
 
 Stop the timer after this shell. The speaking message comes after `stop`. It does not run the shell again, it does not run `stop` again, and it does not open the jsonl. `[user]` is line 4. `[time]` is line 3. `[name]` is line 2. The clock is the current prompt. The span is the timer. Line 4 counts user messages in this conversation and clock lines in `TIMESTAMPS`. The folder name line is not a clock. Print line 4, then line 3. Do not compute a second clock, a second span, or a second count. Do not write `TIMESTAMPS` again.
 
-The user-facing message is only the ack. Print `[user]`, `[time]`, `[make]`, `[edit]`, `[sdlc]`, then `[name]` as plain lines. Do not wrap the ack in a fence. A fence makes the client add line numbers. `[name]` is the folder name from line 2. `[sdlc]` is `prev -> curr -> next`. Omit `[make]` when this turn creates nothing. Omit `[edit]` when this turn updates nothing. `[make]` is the noun, then the numbers. `[edit]` is the noun, then the numbers. `sect: file` uses `Files`. `sect: heading` uses `Headings`. The noun stays plural for one number. A heading that only shifted number is not listed.
+The user-facing message is only the ack. Print `[user]`, `[time]`, `[edit]`, `[make]`, `[sdlc]`, then `[name]` as plain lines. Do not wrap the ack in a fence. A fence makes the client add line numbers. `[name]` is the folder name from line 2. `[sdlc]` is `prev -> curr -> next`. Omit `[edit]` when this turn updates nothing. Omit `[make]` when this turn creates nothing. `[edit]` is the noun, then the numbers. `[make]` is the noun, then the numbers. `sect: file` uses `Files`. `sect: heading` uses `Headings`. The noun stays plural for one number. A heading that only shifted number is not listed.
 
 Example, as plain lines:
 
 [user] Prompts 8 | Timestamps 12
 [time] Nov 26, 07:02 PM | 4m 12s
-[make] Headings 01
 [edit] Headings 02, 03
+[make] Headings 01
 [sdlc] none -> snap-perform -> none
 [name] 2026-11-23_Passkey_error
 
