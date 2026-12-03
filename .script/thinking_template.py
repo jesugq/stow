@@ -62,7 +62,7 @@ DRIFT_FADE = 0.3
 # That swap uses the same fade as the spinner: out, black, in.
 BAND_ABOVE = 2
 BAND_BELOW = 2
-# FPS sits on its own row at the pane's outer edge. Reasoning loses that row.
+# FPS sits on row 1, at the right. Reasoning loses that row.
 FPS_ROWS = 1
 # Pane refresh. The rate lives on FrameClock in afk_sync, shared with the
 # wallpaper and the pointer watch. Glyph timing still lives on each
@@ -126,13 +126,12 @@ def load_lines(path, kind):
 def parse_invocation():
     """Positional args, same shape as the afk pane commands.
 
-    thinking_base.py MESSAGES NAMES REASONING PROTIPS [SIDE]
+    thinking_base.py MESSAGES NAMES REASONING PROTIPS
 
     MESSAGES is a text file with one status line per row. NAMES is the same
     shape, one person per row. REASONING is the dimmed text file.
     PROTIPS is one tip per row, shown as written.
-    SIDE is left or right, the pane afk split toward. The FPS counter
-    sits on that edge. When omitted, the counter stays on the right.
+    The FPS counter stays on row 1 at the right.
     Each {{TEAMMATE}} is replaced, as it is printed, with a random name,
     and that name is drawn in orange.
     A new message is chosen at random each spinner change. Reasoning
@@ -152,13 +151,7 @@ def parse_invocation():
     if not tokenize(text):
         sys.stderr.write(f"thinking: {args[2]}: no reasoning\n")
         raise SystemExit(1)
-    hud_side = "right"
-    if len(args) >= 5:
-        hud_side = args[4]
-        if hud_side not in ("left", "right"):
-            sys.stderr.write("thinking: side must be left or right\n")
-            raise SystemExit(1)
-    return messages, names, text, protips, hud_side
+    return messages, names, text, protips
 
 
 def rotate_to_random_line(text):
@@ -1295,13 +1288,12 @@ def _paint_row(row, content):
 class Display:
     """Redraws only the rows that changed. A size change clears the pane once."""
 
-    def __init__(self, hud_side="right"):
+    def __init__(self):
         self.cells = {}
         self.size = None
         self.above = None
         self.left = None
         self.start = None
-        self.hud_side = hud_side if hud_side == "left" else "right"
 
     def render(self, thinking, tokens, tip, above, column, size, tip_alpha=0.0, fps=0.0):
         width = size.columns
@@ -1318,8 +1310,8 @@ class Display:
         # sentence, and left aligned with the thinking line. The token
         # count fades with the status line. The tip stays lit while those
         # two fade, then uses the same fade when the tip itself swaps.
-        # Row 1 is the FPS counter, on the same edge as this pane, so
-        # reasoning starts one row lower than the pane top.
+        # Row 1 is the FPS counter, at the right, so reasoning starts
+        # one row lower than the pane top.
         plain_tips = _wrap_plain(tip, inner)
         band, thinking_off, shown_tips = band_plan(height, len(plain_tips))
         band_top = height - band + 1
@@ -1335,11 +1327,7 @@ class Display:
                 band_cells.append((row, _indent(painted, left)))
         hud_cells = []
         if height >= FPS_ROWS and all(row > FPS_ROWS for row, _ in band_cells):
-            painted = fps_text(fps)
-            if self.hud_side == "left":
-                painted = _lead(painted, width)
-            else:
-                painted = _right(painted, width)
+            painted = _right(fps_text(fps), width)
             hud_cells.append((FPS_ROWS, painted))
         # Spinner frames change constantly; the paragraph usually does not.
         if (
@@ -1559,11 +1547,11 @@ def restore_terminal(reset):
 
 
 def run(render, _interval):
-    messages, names, source, protips, hud_side = parse_invocation()
+    messages, names, source, protips = parse_invocation()
     status = Messages(messages)
     tips = Tips(protips)
     reasoning = Reasoning(source, names)
-    display = Display(hud_side)
+    display = Display()
 
     def restore(*_):
         restore_terminal(RESET)

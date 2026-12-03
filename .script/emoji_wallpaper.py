@@ -18,6 +18,7 @@ import struct
 import subprocess
 import sys
 import termios
+import time
 import tty
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -48,6 +49,9 @@ AUTHOR_COLOR = (255, 233, 174, 255)
 # paints at TARGET_FPS, so each tick moves that fraction of a sketch step.
 SKETCH_FPS = 60
 STEP = SKETCH_FPS / TARGET_FPS
+# Same row the thinking pane uses. The counter stays at the right.
+HUD_ROWS = 1
+HUD_RGB = (178, 178, 182)
 
 _stop = False
 _resize = False
@@ -536,12 +540,15 @@ def wipe_client():
 def protocol_box(cols, rows, cell_w, cell_h):
     """Pixel box Kitty will accept inside this pane.
 
-    Kitty hides a placement that runs past the pane. One free cell on the
-    right and the bottom keeps the check true. The image then stays visible
-    while the other pane is open.
+    Row 1 is the FPS counter. Kitty hides a placement that runs past the
+    pane. One free cell on the right and the bottom keeps that check true.
+    The image then stays visible while the other pane is open.
     """
     fit_cols = cols if cols < 2 else cols - 1
-    fit_rows = rows if rows < 2 else rows - 1
+    body = rows - HUD_ROWS
+    if body < 1:
+        body = 1
+    fit_rows = body if body < 2 else body - 1
     width, height = pane_pixels(fit_cols, fit_rows, cell_w, cell_h)
     return width, height, fit_cols, fit_rows
 
@@ -588,10 +595,33 @@ def show_background(term, image_id, source, cols, rows, cell_w, cell_h):
     term.upload([(png_bytes(plate), 0, plate.width, plate.height)], image_id)
     img_cols = max(1, min(fit_cols, int(round(plate.width / cell_w))))
     img_rows = max(1, min(fit_rows, int(round(plate.height / cell_h))))
-    # Right and bottom of the free-cell box. The last cell stays empty.
+    # Right and bottom of the free-cell box. Row 1 is the counter.
+    # The last cell stays empty.
     col = max(1, cols - img_cols)
-    row = max(1, rows - img_rows)
+    row = max(1 + HUD_ROWS, rows - img_rows)
     term.place(image_id, col, row, 0, 0, BG_Z, img_cols, img_rows)
+
+
+def paint_fps(out, cols, fps, shown_label, shown_cols):
+    """Dim frame rate on row 1, at the right.
+
+    The thinking pane uses the same smoothing and the same gray. The
+    function writes only when the rounded number or the width changes.
+    """
+    label = f"{max(0, int(fps + 0.5))} fps"
+    if label == shown_label and cols == shown_cols:
+        return shown_label, shown_cols
+    if cols < 1:
+        return shown_label, shown_cols
+    if len(label) >= cols:
+        text = label[:cols]
+    else:
+        text = (" " * (cols - len(label))) + label
+    red, green, blue = HUD_RGB
+    out.write(
+        f"\033[0m\033[1;1H\033[2K\033[38;2;{red};{green};{blue}m{text}\033[0m".encode()
+    )
+    return label, cols
 
 
 def main():
@@ -653,7 +683,17 @@ def main():
         clock = FrameClock()
         shown = True
         tick = 0
+        fps = 0.0
+        frame_at = time.monotonic()
+        hud_label = None
+        hud_cols = None
         while not _stop:
+            now = time.monotonic()
+            dt = now - frame_at
+            frame_at = now
+            if dt > 0.001:
+                inst = 1.0 / dt
+                fps = inst if fps <= 0.0 else fps * 0.85 + inst * 0.15
             if quit_key.pressed():
                 break
             tick += 1
@@ -706,7 +746,8 @@ def main():
                 col, row, origin_x, origin_y = cell_of(
                     left, top, cell_w, cell_h, play_cols, play_rows
                 )
-                term.place(image_id, col, row, origin_x, origin_y, image_id)
+                term.place(image_id, col, row + HUD_ROWS, origin_x, origin_y, image_id)
+            hud_label, hud_cols = paint_fps(out, cols, fps, hud_label, hud_cols)
             out.flush()
             clock.wait()
     finally:

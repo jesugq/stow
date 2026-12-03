@@ -38,7 +38,7 @@ pane-tmux-side() {
   tmux select-pane -t "$PANE_TMUX_SIDE_PANE"
 }
 
-pane-tmux-side "$side" "$HOME/.script/thinking_base.py" "$messages" "$names" "$reasoning" "$protips" "$side"
+pane-tmux-side "$side" "$HOME/.script/thinking_base.py" "$messages" "$names" "$reasoning" "$protips"
 
 # Linux is a managed device: the wallpaper runs in the foreground and the
 # pointer is not watched. macOS polls the cursor without Accessibility.
