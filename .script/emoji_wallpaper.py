@@ -4,8 +4,8 @@
 
 Replaces drift. Thirty images, each with its name and author drawn into
 the bitmap, move on the same 120 Hz clock as the thinking pane. Still
-images are one PNG. A GIF is uploaded as graphics-protocol frames and
-the terminal loops them. The pointer watch lives in gol.py.
+images are one PNG. A GIF is uploaded as graphics-protocol frames.
+The wallpaper loop picks the frame. The pointer watch lives in gol.py.
 """
 
 import base64
@@ -18,13 +18,14 @@ import struct
 import subprocess
 import sys
 import termios
+import threading
 import time
 import tty
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from afk_sync import SYNC_OFF, TARGET_FPS, FrameClock
+from afk_sync import SYNC_OFF, SYNC_ON, TARGET_FPS, FrameClock
 from PIL import Image, ImageDraw, ImageFont, ImageSequence
 
 ORIGIN = "https://emoji.slack-edge.com/"
@@ -138,13 +139,26 @@ def contain(image):
     return canvas
 
 
+def _blank(image):
+    """True when the sprite has no visible pixel.
+
+    A trailing GIF frame is often empty. Uploading it clears the card
+    for that gap. The emoji underneath then shows in the same cells.
+    """
+    alpha = image.getextrema()[3]
+    return alpha[1] == 0
+
+
 def decode(data):
     image = Image.open(io.BytesIO(data))
     image.load()
     total = getattr(image, "n_frames", 1) or 1
     if total <= 1:
         return [(contain(image), 0)]
-    canvas = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    # Pillow already pastes each frame onto the GIF canvas, at the
+    # frame's own offset, and applies the previous frame's disposal.
+    # Compositing that result onto a second canvas keeps the older
+    # pose visible through transparent pixels.
     frames = []
     for frame in ImageSequence.Iterator(image):
         if len(frames) >= MAX_GIF_FRAMES:
@@ -152,17 +166,13 @@ def decode(data):
         duration = int(frame.info.get("duration") or 40)
         if duration < 1:
             duration = 40
-        rgba = frame.convert("RGBA")
-        layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
-        layer.paste(rgba, (0, 0), rgba)
-        disposal = getattr(frame, "disposal_method", 0) or 0
-        snapshot = canvas.copy() if disposal == 3 else None
-        canvas.alpha_composite(layer)
-        frames.append((contain(canvas), duration))
-        if disposal == 2:
-            canvas = Image.new("RGBA", image.size, (0, 0, 0, 0))
-        elif disposal == 3 and snapshot is not None:
-            canvas = snapshot
+        shown = contain(frame.copy())
+        if _blank(shown):
+            if frames:
+                prev, delay = frames[-1]
+                frames[-1] = (prev, delay + duration)
+            continue
+        frames.append((shown, duration))
     return frames or [(contain(image), 0)]
 
 
@@ -385,11 +395,16 @@ class Terminal:
         for png, gap, _width, _height in frames[1:]:
             self.graphics(f"a=f,f=100,i={image_id},z={gap}", png)
         root = frames[0][1] or frames[1][1]
+        # Stay stopped. The wallpaper loop sets `c`. A running loop
+        # would advance on the terminal clock, between paints.
         self.graphics(f"a=a,i={image_id},r=1,z={root}")
-        self.graphics(f"a=a,i={image_id},s=3,v=1")
+        self.graphics(f"a=a,i={image_id},s=1")
         return width, height
 
-    def place(self, image_id, col, row, x, y, z, cols=None, rows=None):
+    def control_bytes(self, control):
+        return f"\033_G{control},q=2\033\\".encode()
+
+    def place_bytes(self, image_id, col, row, x, y, z, cols=None, rows=None, placement=1):
         extra = ""
         if cols:
             extra += f",c={cols}"
@@ -400,11 +415,31 @@ class Terminal:
         abs_row = self.origin_row + row
         abs_col = self.origin_col + col
         cup = f"\033[{abs_row};{abs_col}H".encode()
-        apc = f"\033_Ga=p,i={image_id},p=1,X={x},Y={y},z={z},C=1{extra},q=2\033\\".encode()
-        blob = cup + apc
-        if self.tmux:
+        apc = (
+            f"\033_Ga=p,i={image_id},p={placement},X={x},Y={y},z={z},C=1{extra},q=2\033\\"
+        ).encode()
+        return cup + apc
+
+    def place(self, image_id, col, row, x, y, z, cols=None, rows=None):
+        self.write_passthrough(self.place_bytes(image_id, col, row, x, y, z, cols, rows))
+
+    def write_passthrough(self, blob):
+        if blob and self.tmux:
             blob = b"\033Ptmux;" + blob.replace(b"\033", b"\033\033") + b"\033\\"
-        self.out.write(blob)
+        if blob:
+            self.out.write(blob)
+
+    def present(self, commands, extra=b""):
+        """One terminal frame for every wallpaper tick.
+
+        Mode 2026 has to reach Ghostty. A CSI written to tmux starts
+        tmux sync and does not hold the passthrough. Ghostty then paints
+        each placement as it arrives. Each emoji keeps its own placement id.
+        """
+        blob = SYNC_ON.encode() + b"".join(commands) + SYNC_OFF.encode()
+        self.write_passthrough(blob)
+        if extra:
+            self.out.write(extra)
 
     def delete_all(self):
         self.graphics("a=d")
@@ -451,6 +486,42 @@ def bounds(sprite, pane_w, pane_h):
     return half_x, right, top, bottom
 
 
+def arm_anim(sprite, frames):
+    """Frame gaps for one emoji. The wallpaper loop advances them.
+
+    A still image has one gap of 0. The terminal does not play the GIF.
+    """
+    durations = [max(0, int(gap)) for _png, gap, _w, _h in frames]
+    sprite["durations"] = durations
+    sprite["anim_total"] = sum(durations)
+    sprite["anim_ms"] = 0.0
+    sprite["anim_frame"] = 1
+
+
+def advance_anim(sprite, step_ms):
+    """1-based frame to show, or None when the current frame stays.
+
+    The index never leaves this emoji's frames. The cycle returns to
+    frame 1 instead of borrowing the next image.
+    """
+    durations = sprite.get("durations") or ()
+    total = sprite.get("anim_total") or 0
+    if len(durations) < 2 or total <= 0:
+        return None
+    sprite["anim_ms"] = (sprite["anim_ms"] + step_ms) % total
+    acc = 0.0
+    index = 1
+    for number, gap in enumerate(durations, start=1):
+        acc += gap
+        if sprite["anim_ms"] < acc:
+            index = number
+            break
+    if index == sprite["anim_frame"]:
+        return None
+    sprite["anim_frame"] = index
+    return index
+
+
 def spawn(width, height, pane_w, pane_h):
     sprite = {
         "x": 0.0,
@@ -493,7 +564,8 @@ def pane_state():
     """Whether this pane's tmux window is on screen.
 
     `shown` means the window is current. `hidden` means another window is
-    current. `gone` means the pane id no longer exists.
+    current. `gone` means the pane id no longer exists. None means tmux
+    did not answer in time. The caller keeps the previous answer.
     """
     pane = os.environ.get("TMUX_PANE")
     if not pane:
@@ -502,12 +574,40 @@ def pane_state():
         text = subprocess.check_output(
             ["tmux", "display-message", "-t", pane, "-p", "#{window_active}"],
             text=True,
+            timeout=0.05,
         ).strip()
+    except subprocess.TimeoutExpired:
+        return None
     except (OSError, subprocess.CalledProcessError):
         return "gone"
     if text == "1":
         return "shown"
     return "hidden"
+
+
+class WindowWatch:
+    """tmux window check off the animation clock.
+
+    `display-message` is a process spawn. Calling it from the frame loop
+    stalls every sprite, the way a slow spinner used to stall the thinking
+    pane. This thread stores the latest answer. The frame loop only reads it.
+    """
+
+    def __init__(self):
+        self.state = "shown"
+        self._stop = False
+        self._thread = threading.Thread(target=self._run, name="emoji-window", daemon=True)
+        self._thread.start()
+
+    def _run(self):
+        while not self._stop:
+            state = pane_state()
+            if state is not None:
+                self.state = state
+            time.sleep(0.5)
+
+    def close(self):
+        self._stop = True
 
 
 def wipe_client():
@@ -602,26 +702,58 @@ def show_background(term, image_id, source, cols, rows, cell_w, cell_h):
     term.place(image_id, col, row, 0, 0, BG_Z, img_cols, img_rows)
 
 
-def paint_fps(out, cols, fps, shown_label, shown_cols):
-    """Dim frame rate on row 1, at the right.
+def paint_fps(cols, fps, shown_label, shown_cols):
+    """Dim frame rate on row 1, at the right, on the pane green.
 
     The thinking pane uses the same smoothing and the same gray. The
-    function writes only when the rounded number or the width changes.
+    bytes are empty when the rounded number and the width are unchanged.
+    A reset before the erase paints the row in the default black.
     """
     label = f"{max(0, int(fps + 0.5))} fps"
     if label == shown_label and cols == shown_cols:
-        return shown_label, shown_cols
+        return b"", shown_label, shown_cols
     if cols < 1:
-        return shown_label, shown_cols
+        return b"", shown_label, shown_cols
     if len(label) >= cols:
         text = label[:cols]
     else:
         text = (" " * (cols - len(label))) + label
     red, green, blue = HUD_RGB
-    out.write(
-        f"\033[0m\033[1;1H\033[2K\033[38;2;{red};{green};{blue}m{text}\033[0m".encode()
+    bg_r, bg_g, bg_b, _alpha = CANVAS
+    payload = (
+        f"\033[1;1H\033[48;2;{bg_r};{bg_g};{bg_b}m"
+        f"\033[38;2;{red};{green};{blue}m\033[2K{text}\033[0m"
+    ).encode()
+    return payload, label, cols
+
+
+def queue_move(term, commands, sprite, image_id, col, row, origin_x, origin_y, force):
+    """Move this emoji in the placement that belongs to it.
+
+    The placement id is the image id. Every emoji has a different id.
+    A move replaces that slot. The id does not toggle. A second emoji
+    cannot write it.
+    """
+    placed = (col, row, origin_x, origin_y)
+    if sprite.get("placed") == placed and not force:
+        return
+    slot = sprite.get("id", image_id)
+    commands.append(
+        term.place_bytes(slot, col, row, origin_x, origin_y, slot, placement=slot)
     )
-    return label, cols
+    sprite["pin"] = slot
+    sprite["placed"] = placed
+
+
+def release_pins(term, sprites):
+    """Drop this emoji's placement. The image id stays.
+
+    The next show places that same id again. A missing pin is a no-op.
+    """
+    for image_id, sprite, _frames in sprites:
+        if sprite.pop("pin", None):
+            term.graphics(f"a=d,d=i,i={image_id},p={image_id}")
+        sprite.pop("placed", None)
 
 
 def main():
@@ -675,14 +807,17 @@ def main():
             next_id += 1
             fitted = fit_frames(frames, card_w, card_h)
             width, height = term.upload(fitted, image_id)
-            sprites.append((image_id, spawn(width, height, play_w, play_h), frames))
+            sprite = spawn(width, height, play_w, play_h)
+            sprite["id"] = image_id
+            arm_anim(sprite, fitted)
+            sprites.append((image_id, sprite, frames))
         if background_image is not None:
             show_background(term, background_id, background_image, cols, rows_n, cell_w, cell_h)
         out.flush()
 
         clock = FrameClock()
+        window = WindowWatch()
         shown = True
-        tick = 0
         fps = 0.0
         frame_at = time.monotonic()
         hud_label = None
@@ -696,25 +831,26 @@ def main():
                 fps = inst if fps <= 0.0 else fps * 0.85 + inst * 0.15
             if quit_key.pressed():
                 break
-            tick += 1
-            if tick % 12 == 0:
-                state = pane_state()
-                if state == "gone":
-                    term.conceal()
-                    wipe_client()
-                    out.flush()
-                    break
-                if state == "hidden" and shown:
-                    term.conceal()
-                    wipe_client()
-                    out.flush()
-                    shown = False
-                elif state == "shown" and not shown:
-                    shown = True
-                    if background_image is not None:
-                        show_background(
-                            term, background_id, background_image, cols, rows_n, cell_w, cell_h
-                        )
+            # This number is the wallpaper loop, including the 120 Hz sleep.
+            # GIF gaps stay in the terminal animation. They do not sleep this loop.
+            state = window.state
+            if state == "gone":
+                term.conceal()
+                wipe_client()
+                out.flush()
+                break
+            if state == "hidden" and shown:
+                term.conceal()
+                wipe_client()
+                out.flush()
+                shown = False
+            elif state == "shown" and not shown:
+                shown = True
+                release_pins(term, sprites)
+                if background_image is not None:
+                    show_background(
+                        term, background_id, background_image, cols, rows_n, cell_w, cell_h
+                    )
             if not shown:
                 clock.wait()
                 continue
@@ -735,22 +871,46 @@ def main():
                         width, height = term.upload(fitted, image_id)
                         sprite["w"] = width
                         sprite["h"] = height
+                        arm_anim(sprite, fitted)
+                release_pins(term, sprites)
                 if background_image is not None:
                     show_background(
                         term, background_id, background_image, cols, rows_n, cell_w, cell_h
                     )
+            commands = []
+            anim_ms = 1000.0 / TARGET_FPS
             for image_id, sprite, _frames in sprites:
                 step(sprite, play_w, play_h)
+                shown_frame = advance_anim(sprite, anim_ms)
+                if shown_frame is not None:
+                    # Set the frame before the new placement. The placement
+                    # then shows this frame, not the one it replaced.
+                    commands.append(term.control_bytes(f"a=a,i={image_id},c={shown_frame}"))
                 left = sprite["x"] - sprite["w"] / 2
                 top = sprite["y"] - SPRITE / 2
                 col, row, origin_x, origin_y = cell_of(
                     left, top, cell_w, cell_h, play_cols, play_rows
                 )
-                term.place(image_id, col, row + HUD_ROWS, origin_x, origin_y, image_id)
-            hud_label, hud_cols = paint_fps(out, cols, fps, hud_label, hud_cols)
-            out.flush()
+                row += HUD_ROWS
+                queue_move(
+                    term,
+                    commands,
+                    sprite,
+                    image_id,
+                    col,
+                    row,
+                    origin_x,
+                    origin_y,
+                    shown_frame is not None,
+                )
+            hud, hud_label, hud_cols = paint_fps(cols, fps, hud_label, hud_cols)
+            if commands or hud:
+                term.present(commands, hud)
+                out.flush()
             clock.wait()
     finally:
+        if "window" in locals():
+            window.close()
         quit_key.close()
         term.conceal()
         wipe_client()
