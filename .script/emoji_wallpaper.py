@@ -132,8 +132,19 @@ def fetch(url):
 
 
 def contain(image):
+    """Fit the glyph in the 100 box. Pillow thumbnail will not grow it.
+
+    `resize` does. The long side becomes 100. The short side keeps its
+    ratio. A source that is already 100 on its long side stays put.
+    """
     image = image.convert("RGBA")
-    image.thumbnail((SPRITE, SPRITE), Image.Resampling.LANCZOS)
+    if image.width < 1 or image.height < 1:
+        return Image.new("RGBA", (SPRITE, SPRITE), (0, 0, 0, 0))
+    scale = min(SPRITE / image.width, SPRITE / image.height)
+    if scale != 1:
+        width = max(1, int(round(image.width * scale)))
+        height = max(1, int(round(image.height * scale)))
+        image = image.resize((width, height), Image.Resampling.LANCZOS)
     canvas = Image.new("RGBA", (SPRITE, SPRITE), (0, 0, 0, 0))
     canvas.paste(image, ((SPRITE - image.width) // 2, (SPRITE - image.height) // 2), image)
     return canvas
