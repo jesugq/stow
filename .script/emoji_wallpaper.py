@@ -674,6 +674,22 @@ def fit_frames(frames, width, height):
     return fitted
 
 
+def pane_cells():
+    """Columns and rows of this pane, the same read the thinking pane uses."""
+    size = shutil.get_terminal_size((80, 24))
+    return size.columns, size.lines
+
+
+def fill_pane(out):
+    """Paint the dark green across the whole pane.
+
+    A resize leaves new cells on the default background. Erase fills
+    only the cells that exist now, and only after this color is set.
+    """
+    red, green, blue, _alpha = CANVAS
+    out.write(f"\033[48;2;{red};{green};{blue}m\033[2J\033[H".encode())
+
+
 def paint_background(image, pane_w, pane_h):
     """Fit the cropped file inside the pane.
 
@@ -777,7 +793,8 @@ def main():
     signal.signal(signal.SIGINT, _handle_stop)
     signal.signal(signal.SIGWINCH, _handle_resize)
     # Dark green pane. The cropped file is drawn on top of this fill.
-    out.write(b"\033[?1049h\033[?25l\033[48;2;9;53;53m\033[2J\033[H")
+    out.write(b"\033[?1049h\033[?25l")
+    fill_pane(out)
     out.flush()
     try:
         cards = prepare(rows, quit_key)
@@ -822,6 +839,7 @@ def main():
         frame_at = time.monotonic()
         hud_label = None
         hud_cols = None
+        seen_w, seen_h = cols, rows_n
         while not _stop:
             now = time.monotonic()
             dt = now - frame_at
@@ -855,28 +873,48 @@ def main():
                 clock.wait()
                 continue
             global _resize
-            if _resize:
-                _resize = False
-                cols, rows_n, cell_w, cell_h = geometry()
-                term.set_origin(pane_origin())
-                play_w, play_h, play_cols, play_rows = protocol_box(
-                    cols, rows_n, cell_w, cell_h
+            width, height = pane_cells()
+            # The thinking pane reads the size every frame. SIGWINCH alone
+            # can run before the pane size changes, and the green fill
+            # then stays the old rectangle.
+            if _resize or (width, height) != (seen_w, seen_h):
+                new_cols, new_rows, new_cw, new_ch = geometry()
+                changed = (new_cols, new_rows, new_cw, new_ch) != (
+                    cols,
+                    rows_n,
+                    cell_w,
+                    cell_h,
                 )
-                next_w, next_h = shared_card(play_w, play_h)
-                if (next_w, next_h) != (card_w, card_h):
-                    card_w, card_h = next_w, next_h
-                    for image_id, sprite, frames in sprites:
-                        term.graphics(f"a=d,d=i,i={image_id}")
-                        fitted = fit_frames(frames, card_w, card_h)
-                        width, height = term.upload(fitted, image_id)
-                        sprite["w"] = width
-                        sprite["h"] = height
-                        arm_anim(sprite, fitted)
-                release_pins(term, sprites)
-                if background_image is not None:
-                    show_background(
-                        term, background_id, background_image, cols, rows_n, cell_w, cell_h
+                lagged = (width, height) != (seen_w, seen_h) and not changed
+                if lagged:
+                    _resize = True
+                else:
+                    _resize = False
+                    seen_w, seen_h = width, height
+                if changed:
+                    cols, rows_n, cell_w, cell_h = new_cols, new_rows, new_cw, new_ch
+                    term.set_origin(pane_origin())
+                    play_w, play_h, play_cols, play_rows = protocol_box(
+                        cols, rows_n, cell_w, cell_h
                     )
+                    fill_pane(out)
+                    hud_label = None
+                    hud_cols = None
+                    next_w, next_h = shared_card(play_w, play_h)
+                    if (next_w, next_h) != (card_w, card_h):
+                        card_w, card_h = next_w, next_h
+                        for image_id, sprite, frames in sprites:
+                            term.graphics(f"a=d,d=i,i={image_id}")
+                            fitted = fit_frames(frames, card_w, card_h)
+                            width, height = term.upload(fitted, image_id)
+                            sprite["w"] = width
+                            sprite["h"] = height
+                            arm_anim(sprite, fitted)
+                    release_pins(term, sprites)
+                    if background_image is not None:
+                        show_background(
+                            term, background_id, background_image, cols, rows_n, cell_w, cell_h
+                        )
             commands = []
             anim_ms = 1000.0 / TARGET_FPS
             for image_id, sprite, _frames in sprites:
