@@ -46,7 +46,37 @@ If not ready, list the missing or unresolved requirements by section name.
 Per-type acceptance checks:
 - `prd`: includes problem, source of demand, desired outcome, measurable success criteria, scope boundary, constraints, and risks/caveats
 - `tdd`: includes objective, background, goals/non-goals, design overview, alternatives considered, caveats, testing plan, and rollout strategy
-- `issue`: includes issue kind (`Bug` or `Work`), clear scope, actionable acceptance criteria, verification details, and references
+- `issue`: Background, Requirements, Implementation Notes, Notes for QA
+
+`issue` is a Linear issue. Write it from the Platform Feature Template unless the user states another template. Copy the template from this skill. Do not load the template from Linear. A missing Linear login does not stop this mode.
+
+The template name is Platform Feature Template. The team is IDT. The priority is No priority. The status is Backlog. The label is No Product Review.
+
+Write those fields in the document. Write the four headings. Fill each placeholder from the plan. Mark a missing fact as `Unknown: ...`.
+
+````
+### Background
+
+<Provide some context behind the changes for future teammates that may be investigating the feature.>
+
+### Requirements
+
+<From a business standpoint, what are the requirements for the feature.>
+
+1. 
+
+### Implementation Notes
+
+<Leave any notes here that will help an engineer build the feature. For example, any helpful documentation or Slack discussions.>
+
+* 
+
+### Notes for QA
+
+<Leave any notes here that will help a QA test your feature. This can be anything from notes/screenshots/video of behavior to look out for.>
+
+* 
+````
 
 Global writing guardrails:
 - No PHI or sensitive customer content

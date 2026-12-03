@@ -35,4 +35,34 @@ Resolve a section plan for the selected `doc_type` before plan-execute. If `doc_
 Per-type minimum section map:
 - `prd`: problem, demand/source, desired outcome, success criteria, scope, constraints, risks/caveats
 - `tdd`: objective, background, goals/non-goals, overview/design, alternatives, caveats, testing/rollout
-- `issue`: kind (`Bug` or `Work`), context/problem, scope, acceptance criteria, verification, references
+- `issue`: Background, Requirements, Implementation Notes, Notes for QA
+
+`issue` has one default structure. That structure is the Platform Feature Template. Use it unless the user states another template. Copy the template from this skill. Do not load the template from Linear. A missing Linear login does not stop this mode.
+
+The template name is Platform Feature Template. The team is IDT. The priority is No priority. The status is Backlog. The label is No Product Review.
+
+Keep the placeholder under each heading.
+
+````
+### Background
+
+<Provide some context behind the changes for future teammates that may be investigating the feature.>
+
+### Requirements
+
+<From a business standpoint, what are the requirements for the feature.>
+
+1. 
+
+### Implementation Notes
+
+<Leave any notes here that will help an engineer build the feature. For example, any helpful documentation or Slack discussions.>
+
+* 
+
+### Notes for QA
+
+<Leave any notes here that will help a QA test your feature. This can be anything from notes/screenshots/video of behavior to look out for.>
+
+* 
+````

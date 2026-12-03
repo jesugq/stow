@@ -28,3 +28,40 @@ Read `$DIR/01-DISCOVER.md` and `$DIR/02-PRIORITIZE.md`. The plan-discover file i
 The heading text after the number is the tab. Reuse it exactly. Match the user's message to pin bodies, not heading text or answer order. One message that would settle two headings is one pin. The first line of every body is the status alone: `Blocking`, `Deferrable`, or `Resolved`. Always write it. Open means that line is `Blocking` or `Deferrable`. Closing sets that line to `Resolved` and writes the decision in the lines after, including an accepted recommendation, and leaves the heading in the file.
 
 If document type is not already settled, open or resolve a pin for `doc_type` with exactly one of `prd`, `tdd`, or `issue`. `Blocking` pins must close before plan-define. `Deferrable` pins may stay open through plan-define.
+
+`issue` is a Linear issue. Use the Platform Feature Template unless the user states another template. Copy the template from this skill. Do not load the template from Linear. A missing Linear login does not stop this mode.
+
+The template name is Platform Feature Template. The team is IDT. The priority is No priority. The status is Backlog. The label is No Product Review.
+
+The description headings are:
+
+- Background
+- Requirements
+- Implementation Notes
+- Notes for QA
+
+Keep the placeholder under each heading.
+
+````
+### Background
+
+<Provide some context behind the changes for future teammates that may be investigating the feature.>
+
+### Requirements
+
+<From a business standpoint, what are the requirements for the feature.>
+
+1. 
+
+### Implementation Notes
+
+<Leave any notes here that will help an engineer build the feature. For example, any helpful documentation or Slack discussions.>
+
+* 
+
+### Notes for QA
+
+<Leave any notes here that will help a QA test your feature. This can be anything from notes/screenshots/video of behavior to look out for.>
+
+* 
+````
