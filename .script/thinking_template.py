@@ -11,6 +11,10 @@ import time
 import tty
 import unicodedata
 
+from afk_sync import SYNC_OFF as _SYNC_OFF
+from afk_sync import SYNC_ON as _SYNC_ON
+from afk_sync import FrameClock
+
 _input_fd = None
 _input_settings = None
 _ansi = re.compile(r"\033\[[0-?]*[ -/]*[@-~]")
@@ -45,10 +49,9 @@ RESET = "\033[0m"
 FADE_CHARS = 32
 LINE_FADE = 0.5
 CHAR_STAGGER = LINE_FADE / FADE_CHARS
-# afk runs drift with --duration 5. That hold starts the fade. Drift's
-# default fade is 0.3s out and 0.3s in, and the next scene is swapped in
-# at black. Later scenes count the fade-in toward the hold, so fades
-# then begin hold-plus-one-fade apart.
+# Status and tip fade. The hold used to follow a drift scene. The wallpaper
+# has one scene, so this hold is the thinking pane's own cadence. Fade is
+# 0.3s out and 0.3s in. The slot changes at black.
 DRIFT_HOLD = 10
 DRIFT_FADE = 0.3
 # Band under the reasoning. Two blank rows, then the thinking line with
@@ -61,11 +64,9 @@ BAND_ABOVE = 2
 BAND_BELOW = 2
 # FPS sits on its own row at the pane's outer edge. Reasoning loses that row.
 FPS_ROWS = 1
-# Pane refresh. Spinner INTERVAL values used to sleep this loop, so the
-# rate jumped whenever thinking_base swapped scripts. Glyph timing still
-# lives on each spinning_*.py; this is only how often the pane is drawn.
-TARGET_FPS = 120
-_FRAME = 1.0 / TARGET_FPS
+# Pane refresh. The rate lives on FrameClock in afk_sync, shared with the
+# wallpaper and the pointer watch. Glyph timing still lives on each
+# spinning_*.py. This loop only decides how often the pane is drawn.
 TIP_EVERY = 3
 # Fade steps. Coarse enough that a row keeps one SGR for several frames,
 # fine enough that the fade still reads as continuous. Steady rows sit on the last step.
@@ -74,8 +75,6 @@ _LEVEL_MAX = _LEVELS - 1
 # How often to ask tmux which color it is painting. Spawning tmux on the
 # animation clock is what hitches the fade.
 _BG_EVERY = 5.0
-_SYNC_ON = "\033[?2026h"
-_SYNC_OFF = "\033[?2026l"
 
 _lut_key = None
 _lut_gen = 0
@@ -1587,7 +1586,7 @@ def run(render, _interval):
     getsize = shutil.get_terminal_size
     fps = 0.0
     frame_at = start
-    next_at = start
+    clock = FrameClock()
     while True:
         if quit_requested():
             restore()
@@ -1622,9 +1621,4 @@ def run(render, _interval):
         if frame:
             write(frame)
             flush()
-        next_at += _FRAME
-        delay = next_at - mono()
-        if delay > 0:
-            time.sleep(delay)
-        else:
-            next_at = mono()
+        clock.wait()
