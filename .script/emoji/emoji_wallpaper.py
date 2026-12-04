@@ -5,7 +5,9 @@
 Replaces drift. Thirty images, each with its name and author drawn into
 the bitmap, move on the same 120 Hz clock as the thinking pane. Still
 images are one PNG. A GIF is uploaded as graphics-protocol frames.
-The wallpaper loop picks the frame. The pointer watch lives in gol.py.
+The wallpaper loop picks the frame. A new set of thirty replaces the
+old set every five minutes. The set appears when its images are ready,
+or after one second. The pointer watch lives in gol.py.
 """
 
 import base64
@@ -22,7 +24,6 @@ import threading
 import time
 import tty
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "share"))
@@ -38,10 +39,20 @@ LABEL_SIZE = 24
 LABEL_LINE = 32
 LABEL_GAP = 8
 LABEL_MAX_W = 440
-# One card for every emoji. The JS wrap is this wide once the pane can hold it.
+# Name row plus author row. The sketch calls this LABEL_BLOCK.
+LABEL_BLOCK = LABEL_GAP + LABEL_LINE * 2
+# Wide card. A narrow pane uses label_half and keeps this height.
 CARD_W = LABEL_MAX_W
-CARD_H = SPRITE + LABEL_GAP + LABEL_LINE * 2
+CARD_H = SPRITE + LABEL_BLOCK
 MAX_GIF_FRAMES = 48
+# White shapes in the 1920x1080 file. The sketch keeps this box on screen.
+BG_KEEP_L = 858
+BG_KEEP_T = 392
+BG_REF_W = 1920
+BG_REF_H = 1080
+# sketch.js refreshInterval and LOAD_LIMIT_MS. The web status bar is absent.
+REFRESH_S = 5 * 60
+LOAD_LIMIT_S = 1.0
 # Above the green fill. Emoji cards use higher ids, so they stay in front.
 BG_Z = 1
 CANVAS = (9, 53, 53, 255)
@@ -220,12 +231,12 @@ def chip(draw, width, text, font, top, color):
     draw.text((width / 2, top + LABEL_LINE / 2), text, font=font, fill=color, anchor="mm")
 
 
-def compose(frames, name, author, name_font, author_font):
+def compose(frames, name, author, name_font, author_font, width=CARD_W):
     probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
-    limit = LABEL_MAX_W - 20
+    width = max(1, int(width))
+    limit = max(1, width - 20)
     name = ellipsize(probe, name_font, name, limit)
     author = ellipsize(probe, author_font, author, limit)
-    width = CARD_W
     height = CARD_H
     cards = []
     for frame, duration in frames:
@@ -462,32 +473,80 @@ class Terminal:
         self.graphics("a=d,d=a")
 
 
-def prepare(rows, quit_key):
-    name_font = load_font(True)
-    author_font = load_font(False)
+def prepare(rows, deadline):
+    """Fetch one batch. Return the images that finished by the deadline.
+
+    The sketch opens the canvas at one second, or sooner when every image
+    has settled. A slow image is dropped. The next five-minute set tries
+    again. Threads are daemons so a quit does not wait on the network.
+    """
     picked = random.sample(rows, k=min(COUNT, len(rows)))
+    ready = []
+    lock = threading.Lock()
+    left = {"n": len(picked)}
 
     def one(row):
-        path, name, author = row
-        data = fetch(ORIGIN + path)
-        return compose(decode(data), name, author, name_font, author_font)
+        try:
+            path, name, author = row
+            data = fetch(ORIGIN + path)
+            item = (decode(data), name, author)
+            with lock:
+                ready.append(item)
+        except Exception:
+            pass
+        finally:
+            with lock:
+                left["n"] -= 1
 
-    ready = []
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        futures = [pool.submit(one, row) for row in picked]
-        for future in as_completed(futures):
-            if quit_key.pressed():
-                global _stop
-                _stop = True
-                break
-            try:
-                ready.append(future.result())
-            except Exception:
-                continue
-    return ready
+    for row in picked:
+        threading.Thread(target=one, args=(row,), name="emoji-fetch", daemon=True).start()
+    while left["n"] > 0 and time.monotonic() < deadline and not _stop:
+        time.sleep(0.02)
+    with lock:
+        return list(ready)
+
+
+class SpriteLoad:
+    """Background batch. A newer start drops an older result."""
+
+    def __init__(self, rows):
+        self.rows = rows
+        self.generation = 0
+        self.cards = None
+        self.done = False
+        self._lock = threading.Lock()
+
+    def start(self):
+        with self._lock:
+            self.generation += 1
+            gen = self.generation
+            self.cards = None
+            self.done = False
+        threading.Thread(
+            target=self._run, args=(gen,), name="emoji-load", daemon=True
+        ).start()
+
+    def _run(self, gen):
+        cards = prepare(self.rows, time.monotonic() + LOAD_LIMIT_S)
+        with self._lock:
+            if gen != self.generation:
+                return
+            self.cards = cards
+            self.done = True
+
+    def take(self):
+        with self._lock:
+            if not self.done:
+                return None
+            cards = self.cards
+            self.cards = None
+            self.done = False
+            return cards
 
 
 def bounds(sprite, pane_w, pane_h):
+    # The sketch reserves the status bar at the top. This pane has no bar.
+    # The top is the sprite center. The label block sits under the glyph.
     half_x = sprite["w"] / 2
     top = SPRITE / 2
     bottom = pane_h - SPRITE / 2 - (sprite["h"] - SPRITE)
@@ -666,9 +725,19 @@ def protocol_box(cols, rows, cell_w, cell_h):
     return width, height, fit_cols, fit_rows
 
 
-def shared_card(pane_w, pane_h):
-    """One pixel size for every emoji, matching the JS wrap."""
-    width, height = CARD_W, CARD_H
+def label_half(pane_w):
+    """Half of the sketch wrap. The glyph stays 100px inside it."""
+    return min(LABEL_MAX_W / 2, max(SPRITE / 2, pane_w / 2 - 1))
+
+
+def card_size(pane_w, pane_h):
+    """Label width from the sketch. Shrink only when the card is taller than the pane.
+
+    Kitty hides a placement that leaves the pane. The sketch clips that
+    overflow. This scale is the terminal substitute for that clip.
+    """
+    width = max(1, int(round(label_half(pane_w) * 2)))
+    height = CARD_H
     if width <= pane_w and height <= pane_h:
         return width, height
     scale = min(pane_w / width, pane_h / height)
@@ -704,16 +773,37 @@ def fill_pane(out):
 
 
 def paint_background(image, pane_w, pane_h):
-    """Fit the cropped file inside the pane.
+    """Cover the pane and pin the file to the bottom-right.
 
-    The terminal green fills the rest. The caller pins this bitmap to the
-    bottom-right, above that fill.
+    The keep box is the white shapes in the 1920x1080 file. Cover may
+    grow the file. The keep box stops that growth when the shapes would
+    leave the pane. Kitty hides a placement past the pane, so the bitmap
+    is the visible crop only. The green fill shows where the file does not.
     """
     iw, ih = image.size
-    scale = min(pane_w / iw, pane_h / ih)
-    width = max(1, min(pane_w, int(round(iw * scale))))
-    height = max(1, min(pane_h, int(round(ih * scale))))
-    return image.resize((width, height), Image.Resampling.LANCZOS)
+    if iw < 1 or ih < 1 or pane_w < 1 or pane_h < 1:
+        return Image.new("RGBA", (max(1, pane_w), max(1, pane_h)), CANVAS)
+    keep_w = max(1.0, iw - BG_KEEP_L * iw / BG_REF_W)
+    keep_h = max(1.0, ih - BG_KEEP_T * ih / BG_REF_H)
+    cover = max(pane_w / iw, pane_h / ih)
+    fit_keep = min(pane_w / keep_w, pane_h / keep_h)
+    scale = min(cover, fit_keep)
+    if scale <= 0:
+        scale = 1.0
+    origin_x = pane_w - iw * scale
+    origin_y = pane_h - ih * scale
+    vis_l = max(0.0, origin_x)
+    vis_t = max(0.0, origin_y)
+    src_l = min(max((vis_l - origin_x) / scale, 0.0), iw - 1)
+    src_t = min(max((vis_t - origin_y) / scale, 0.0), ih - 1)
+    src_r = min(max((pane_w - origin_x) / scale, src_l + 1), iw)
+    src_b = min(max((pane_h - origin_y) / scale, src_t + 1), ih)
+    crop = image.crop((int(src_l), int(src_t), int(round(src_r)), int(round(src_b))))
+    out_w = max(1, int(round(pane_w - vis_l)))
+    out_h = max(1, int(round(pane_h - vis_t)))
+    if crop.width < 1 or crop.height < 1:
+        crop = image
+    return crop.resize((out_w, out_h), Image.Resampling.LANCZOS)
 
 
 def show_background(term, image_id, source, cols, rows, cell_w, cell_h):
@@ -785,6 +875,47 @@ def release_pins(term, sprites):
         sprite.pop("placed", None)
 
 
+def render_card(sprite, name_font, author_font, card_w, card_h):
+    cards = compose(
+        sprite["raw"],
+        sprite["name"],
+        sprite["author"],
+        name_font,
+        author_font,
+        card_w,
+    )
+    if card_h != CARD_H:
+        cards = fit_frames(cards, card_w, card_h)
+    return cards
+
+
+def drop_sprites(term, sprites):
+    """Delete these images. The next batch reuses the same ids."""
+    for image_id, sprite, _frames in sprites:
+        term.graphics(f"a=d,d=i,i={image_id}")
+        sprite.pop("pin", None)
+        sprite.pop("placed", None)
+    sprites.clear()
+
+
+def install(term, batch, play_w, play_h, name_font, author_font):
+    """Upload one ready batch. The glyph stays 100px unless the pane is short."""
+    sprites = []
+    card_w, card_h = card_size(play_w, play_h)
+    for image_id, (raw, name, author) in enumerate(batch, start=2):
+        holder = {"raw": raw, "name": name, "author": author}
+        fitted = render_card(holder, name_font, author_font, card_w, card_h)
+        width, height = term.upload(fitted, image_id)
+        sprite = spawn(width, height, play_w, play_h)
+        sprite["id"] = image_id
+        sprite["raw"] = raw
+        sprite["name"] = name
+        sprite["author"] = author
+        arm_anim(sprite, fitted)
+        sprites.append((image_id, sprite, fitted))
+    return sprites, card_w, card_h
+
+
 def main():
     global _stop
     catalog = ROOT / "emojis.js"
@@ -810,12 +941,6 @@ def main():
     fill_pane(out)
     out.flush()
     try:
-        cards = prepare(rows, quit_key)
-        if _stop:
-            return 0
-        if not cards:
-            sys.stderr.write("emoji wallpaper: no images loaded\n")
-            return 1
         background = ROOT / "sp-green-background.png"
         background_id = None
         background_image = None
@@ -823,27 +948,20 @@ def main():
             background_id = 1
             with Image.open(background) as image:
                 background_image = image.convert("RGBA")
+        name_font = load_font(True)
+        author_font = load_font(False)
         sprites = []
-        next_id = 2
         cols, rows_n, cell_w, cell_h = geometry()
         term.set_origin(pane_origin())
         # Same box the background can occupy. The last cell is outside it.
         play_w, play_h, play_cols, play_rows = protocol_box(cols, rows_n, cell_w, cell_h)
-        card_w, card_h = shared_card(play_w, play_h)
-        for frames in cards:
-            if _stop or quit_key.pressed():
-                return 0
-            image_id = next_id
-            next_id += 1
-            fitted = fit_frames(frames, card_w, card_h)
-            width, height = term.upload(fitted, image_id)
-            sprite = spawn(width, height, play_w, play_h)
-            sprite["id"] = image_id
-            arm_anim(sprite, fitted)
-            sprites.append((image_id, sprite, frames))
+        card_w, card_h = card_size(play_w, play_h)
         if background_image is not None:
             show_background(term, background_id, background_image, cols, rows_n, cell_w, cell_h)
         out.flush()
+        loader = SpriteLoad(rows)
+        loader.start()
+        next_refresh = time.monotonic() + REFRESH_S
 
         clock = FrameClock()
         window = WindowWatch()
@@ -882,9 +1000,19 @@ def main():
                     show_background(
                         term, background_id, background_image, cols, rows_n, cell_w, cell_h
                     )
+            if time.monotonic() >= next_refresh:
+                next_refresh = time.monotonic() + REFRESH_S
+                drop_sprites(term, sprites)
+                loader.start()
             if not shown:
                 clock.wait()
                 continue
+            fresh = loader.take()
+            if fresh:
+                drop_sprites(term, sprites)
+                sprites, card_w, card_h = install(
+                    term, fresh, play_w, play_h, name_font, author_font
+                )
             global _resize
             width, height = pane_cells()
             # The thinking pane reads the size every frame. SIGWINCH alone
@@ -913,12 +1041,14 @@ def main():
                     fill_pane(out)
                     hud_label = None
                     hud_cols = None
-                    next_w, next_h = shared_card(play_w, play_h)
+                    next_w, next_h = card_size(play_w, play_h)
                     if (next_w, next_h) != (card_w, card_h):
                         card_w, card_h = next_w, next_h
-                        for image_id, sprite, frames in sprites:
+                        for image_id, sprite, _frames in sprites:
                             term.graphics(f"a=d,d=i,i={image_id}")
-                            fitted = fit_frames(frames, card_w, card_h)
+                            fitted = render_card(
+                                sprite, name_font, author_font, card_w, card_h
+                            )
                             width, height = term.upload(fitted, image_id)
                             sprite["w"] = width
                             sprite["h"] = height
