@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-# Loads every spinning_* script and paints one of them. When the status
+# Loads every spinner script in this folder and paints one of them. When the status
 # line changes, a different spinner takes over. The reasoning stream and
 # the token count do not. The tip changes every three spinner changes.
 import importlib.util
@@ -28,7 +28,8 @@ def load(path):
 
 def scripts():
     here = Path(__file__).resolve().parent
-    found = sorted(here.glob("spinning_*.py"))
+    skip = {"thinking_base.py", "thinking_template.py"}
+    found = sorted(path for path in here.glob("*.py") if path.name not in skip)
     if not found:
         sys.stderr.write("thinking: no spinners\n")
         raise SystemExit(1)

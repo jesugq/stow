@@ -25,11 +25,13 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "share"))
+
 from afk_sync import SYNC_OFF, SYNC_ON, TARGET_FPS, FrameClock
 from PIL import Image, ImageDraw, ImageFont, ImageSequence
 
 ORIGIN = "https://emoji.slack-edge.com/"
-ROOT = Path(__file__).resolve().parent / "emoji"
+ROOT = Path(__file__).resolve().parent
 COUNT = 30
 SPRITE = 100
 LABEL_SIZE = 24

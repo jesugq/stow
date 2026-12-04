@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
-messages="$HOME/.script/actioning.txt"
-names="$HOME/.script/teammates.txt"
-reasoning="$HOME/.script/reasoning.txt"
-protips="$HOME/.script/protiping.txt"
+messages="$HOME/.script/think/actioning.txt"
+names="$HOME/.script/think/teammates.txt"
+reasoning="$HOME/.script/think/reasoning.txt"
+protips="$HOME/.script/think/protiping.txt"
 for file in "$messages" "$names" "$reasoning" "$protips"; do
   if [[ ! -f $file ]]; then
     printf 'afk: %s: No such file or directory\n' "$file" >&2
@@ -38,11 +38,11 @@ pane-tmux-side() {
   tmux select-pane -t "$PANE_TMUX_SIDE_PANE"
 }
 
-pane-tmux-side "$side" "$HOME/.script/thinking_base.py" "$messages" "$names" "$reasoning" "$protips"
+pane-tmux-side "$side" "$HOME/.script/think/thinking_base.py" "$messages" "$names" "$reasoning" "$protips"
 
 # Linux is a managed device: the wallpaper runs in the foreground and the
 # pointer is not watched. macOS polls the cursor without Accessibility.
-wallpaper="$HOME/.script/emoji_wallpaper.py"
+wallpaper="$HOME/.script/emoji/emoji_wallpaper.py"
 if [[ ${OSTYPE:-} != darwin* ]]; then
   pane-tmux-main "$wallpaper"
   exit
@@ -50,7 +50,7 @@ fi
 
 "$wallpaper" &
 wallpaper_pid=$!
-python3 "$HOME/.script/gol.py" "$wallpaper_pid" "${PANE_TMUX_SIDE_PANE:-}" >/dev/null 2>&1 &
+python3 "$HOME/.script/mouse/gol.py" "$wallpaper_pid" "${PANE_TMUX_SIDE_PANE:-}" >/dev/null 2>&1 &
 watch_pid=$!
 wait "$wallpaper_pid" || true
 kill "$watch_pid" 2>/dev/null || true

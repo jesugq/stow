@@ -45,7 +45,7 @@ def end_session(pane, pid):
     and keeps recording after the window is gone.
     """
     subprocess.run(
-        [os.path.expanduser("~/.script/cam.py"), "start", "120"],
+        [os.path.expanduser("~/.script/mouse/cam.py"), "start", "120"],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

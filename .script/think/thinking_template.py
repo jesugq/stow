@@ -10,6 +10,9 @@ import termios
 import time
 import tty
 import unicodedata
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "share"))
 
 from afk_sync import SYNC_OFF as _SYNC_OFF
 from afk_sync import SYNC_ON as _SYNC_ON
@@ -57,7 +60,7 @@ DRIFT_FADE = 0.3
 # Band under the reasoning. Two blank rows, then the thinking line with
 # the token count two spaces after it, then the tip, then two blank rows.
 # The thinking line is a swappable spinner. The count is not: every
-# spinning_*.py is a spinner, and the loader runs one of them. A new tip
+# spinner script is a spinner, and the loader runs one of them. A new tip
 # is chosen every TIP_EVERY spinner changes, so a 5s hold yields 15s tips.
 # That swap uses the same fade as the spinner: out, black, in.
 BAND_ABOVE = 2
@@ -66,7 +69,7 @@ BAND_BELOW = 2
 FPS_ROWS = 1
 # Pane refresh. The rate lives on FrameClock in afk_sync, shared with the
 # wallpaper and the pointer watch. Glyph timing still lives on each
-# spinning_*.py. This loop only decides how often the pane is drawn.
+# spinner script. This loop only decides how often the pane is drawn.
 TIP_EVERY = 3
 # Fade steps. Coarse enough that a row keeps one SGR for several frames,
 # fine enough that the fade still reads as continuous. Steady rows sit on the last step.
