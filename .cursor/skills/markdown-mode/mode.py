@@ -29,12 +29,16 @@ except ValueError:
     refuse()
     raise SystemExit
 
+def platform_home():
+    if sys.platform.startswith("linux"):
+        return Path.home() / "Sync"
+    return Path.home() / "Development"
+
 def resolve_root(root_s):
     expanded = Path(root_s).expanduser()
     if expanded.is_absolute():
         return expanded
-    # areas/<name> is the parent under ~/Development. Root only places the folder.
-    return Path.home() / "Development" / root_s
+    return platform_home() / root_s
 
 root = resolve_root(root_s)
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
@@ -161,6 +165,7 @@ def finish(d):
     print(d.name)
     print(row)
     print(f"Prompts {shown} | Timestamps {stamps}")
+    print(str(d.resolve()))
 
 if not cid:
     refuse()

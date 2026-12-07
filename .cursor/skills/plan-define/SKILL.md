@@ -11,6 +11,9 @@ Hard rule: Before any response in this mode, run the `markdown-mode` workflow. T
 ```
 verb: load | next | use
 root: areas/plans
+file: $DIR/03-DEFINE.md
+macos: $HOME/Development/areas/plans
+linux: $HOME/Sync/areas/plans
 load: -
 need: 02-PRIORITIZE.md
 prev: plan-prioritize
@@ -20,7 +23,7 @@ use: bugbot-usage
 sect: heading
 ```
 
-`load`, `next`, and `use` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/03-DEFINE.md`.
+`load`, `next`, and `use` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `file`. On Darwin, `$DIR` is `macos/<folder>`. On Linux, `$DIR` is `linux/<folder>`. Copy the absolute path from mode shell line 5. Do not write `root` under the repository cwd.
 
 Do not write final document prose. Create that file when it is absent, including the toggle turn. When the user agrees to the intentions, or asks for them to be done, edit the file. Any wording counts. A revision changes only the intentions the user changed. Read `$DIR/02-PRIORITIZE.md` and write each pin whose first line is `Resolved` into the intention it belongs to. Do not reopen it or list rejected options.
 

@@ -11,6 +11,9 @@ Hard rule: Before any response in this mode, run the `markdown-mode` workflow. T
 ```
 verb: load | next | use
 root: areas/codes
+file: $DIR/05-EXECUTE.md
+macos: $HOME/Development/areas/codes
+linux: $HOME/Sync/areas/codes
 load: -
 need: 04-REFINE.md
 prev: code-refine
@@ -20,7 +23,7 @@ use: bugbot-usage
 sect: heading
 ```
 
-`load`, `next`, and `use` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/05-EXECUTE.md`.
+`load`, `next`, and `use` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `file`. On Darwin, `$DIR` is `macos/<folder>`. On Linux, `$DIR` is `linux/<folder>`. Copy the absolute path from mode shell line 5. Do not write `root` under the repository cwd.
 
 One message that asks for the work, or agrees to it, does the whole pass. Any wording counts. A turn that only runs commands writes nothing. Read `$DIR/03-DEFINE.md`, `$DIR/02-PRIORITIZE.md`, and `$DIR/04-REFINE.md` once. The code-define is what must become true and why. A code-prioritize pin whose first line is `Resolved` wins over a conflicting code-define sentence. No code-refine file means do not invent the architecture. A code-refine pin whose first line is `Resolved` is how to build. Follow it. Do not pick another way. If Linear needs auth or no Linear URL was provided, stop after `# AA`. If a code-refine pin is still `Blocking`, do not invent the choice, record the stop, and do only the work that does not depend on it. Those are the only stops. Do not stop between product headings.
 

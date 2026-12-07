@@ -11,6 +11,9 @@ Hard rule: Before any response in this mode, run the `markdown-mode` workflow. T
 ```
 verb: new | load | next | use
 root: areas/snaps
+file: $DIR/00-PERFORM.md
+macos: $HOME/Development/areas/snaps
+linux: $HOME/Sync/areas/snaps
 load: -
 need: -
 prev: none
@@ -20,7 +23,7 @@ use: bugbot-usage
 sect: heading
 ```
 
-`new`, `load`, `next`, and `use` are accepted. `load` accepts the folder with no markdown file. A work message with no verb uses `count`. This mode's file is `$DIR/00-PERFORM.md`. `00` is the file number because no later mode follows this one. `prev` is `none`. `curr` is `snap-perform`. `next` is `none`.
+`new`, `load`, `next`, and `use` are accepted. `load` accepts the folder with no markdown file. A work message with no verb uses `count`. This mode's file is `file`. On Darwin, `$DIR` is `macos/<folder>`. On Linux, `$DIR` is `linux/<folder>`. Copy the absolute path from mode shell line 5. Do not write `root` under the repository cwd. `00` is the file number because no later mode follows this one. `prev` is `none`. `curr` is `snap-perform`. `next` is `none`.
 
 Create that file on the first substantive query and edit it after that. Read `$DIR/00-PERFORM.md` once when it exists. That file is the conversation. A later `load` continues from it.
 

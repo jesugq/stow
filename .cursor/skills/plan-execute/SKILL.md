@@ -11,6 +11,9 @@ Hard rule: Before any response in this mode, run the `markdown-mode` workflow. T
 ```
 verb: load | next | use
 root: areas/plans
+file: $DIR/05-EXECUTE.md
+macos: $HOME/Development/areas/plans
+linux: $HOME/Sync/areas/plans
 load: -
 need: 04-REFINE.md
 prev: plan-refine
@@ -20,7 +23,7 @@ use: bugbot-usage
 sect: heading
 ```
 
-`load`, `next`, and `use` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/05-EXECUTE.md`.
+`load`, `next`, and `use` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `file`. On Darwin, `$DIR` is `macos/<folder>`. On Linux, `$DIR` is `linux/<folder>`. Copy the absolute path from mode shell line 5. Do not write `root` under the repository cwd.
 
 One message that asks for the document, or agrees to it, does the whole pass. Any wording counts. A turn that only runs commands writes nothing. Read `$DIR/03-DEFINE.md`, `$DIR/02-PRIORITIZE.md`, and `$DIR/04-REFINE.md` once. Resolved plan-prioritize pins override conflicting plan-define or plan-refine text.
 

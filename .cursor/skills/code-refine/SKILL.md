@@ -11,6 +11,9 @@ Hard rule: Before any response in this mode, run the `markdown-mode` workflow. T
 ```
 verb: load | next | use
 root: areas/codes
+file: $DIR/04-REFINE.md
+macos: $HOME/Development/areas/codes
+linux: $HOME/Sync/areas/codes
 load: -
 need: 03-DEFINE.md
 prev: code-define
@@ -20,7 +23,7 @@ use: bugbot-usage
 sect: heading
 ```
 
-`load`, `next`, and `use` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/04-REFINE.md`.
+`load`, `next`, and `use` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `file`. On Darwin, `$DIR` is `macos/<folder>`. On Linux, `$DIR` is `linux/<folder>`. Copy the absolute path from mode shell line 5. Do not write `root` under the repository cwd.
 
 Do not implement. A turn that opens, updates, or resolves a way to build edits that file. Create it only when it is absent. One choice per heading. The heading is `# NN <5-10 word choice>`. Change only the pins this turn opens, updates, or resolves. No board change: no ack and no file. A short ack that settles a pin is an edit.
 

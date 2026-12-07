@@ -26,6 +26,9 @@ Direct commands use these values. A caller replaces the ones it names.
 ```
 verb: new | load | next | use
 root: ~/.cursor/markdown-mode
+file: -
+macos: ~/.cursor/markdown-mode
+linux: ~/.cursor/markdown-mode
 load: -
 need: -
 prev: none
@@ -37,9 +40,9 @@ sect: file
 
 `verb` is the word immediately after the mode command. `new`, `load`, `next`, and `use` are accepted. Anything else, including no word, prints `refused` and stops. That reply has no folder, no file, and no ack. A caller may accept a subset. A verb outside that subset is `refused`.
 
-`root` is the parent of the conversation folders. Callers write `areas/snaps`, `areas/codes`, or `areas/plans`. The mode shell uses `root` only to place the folder. Pass that string unchanged. `load` is `-`, or a file name the folder must contain. `-` requires no markdown file. `NN` means a file named `[0-9][0-9].md`. `need` is a markdown file `next` and `use` require, or `-`. `prev` is the previous skill, or `none`. `curr` is the skill in use. `next` is the following skill, or `none`. `prev`, `curr`, and `next` use kebab-case. `[sdlc]` joins `prev`, `curr`, and `next` with ` -> `. Always print `[sdlc]`. `use` is `-`, or kebab-case skill names joined by ` | `. `-` means no compatible skill. `sect` is `file` or `heading`.
+`root` is the parent token of the conversation folders. Callers write `areas/snaps`, `areas/codes`, or `areas/plans`. Those strings are tokens. They are not paths under the agent cwd. Pass that string unchanged as the mode shell `root` argument. `file` is the markdown path under `$DIR`, or `-`. Callers write `$DIR/00-PERFORM.md`. `macos` is the Darwin parent. `linux` is the Linux parent. On Darwin, `$DIR` is `macos` plus `/` plus the folder name. On Linux, `$DIR` is `linux` plus `/` plus the folder name. Detect Darwin vs Linux from the session OS. Do not guess. `load` is `-`, or a file name the folder must contain. `-` requires no markdown file. `NN` means a file named `[0-9][0-9].md`. `need` is a markdown file `next` and `use` require, or `-`. `prev` is the previous skill, or `none`. `curr` is the skill in use. `next` is the following skill, or `none`. `prev`, `curr`, and `next` use kebab-case. `[sdlc]` joins `prev`, `curr`, and `next` with ` -> `. Always print `[sdlc]`. `use` is `-`, or kebab-case skill names joined by ` | `. `-` means no compatible skill. `sect` is `file` or `heading`.
 
-`$DIR` is `<root>/<folder>`. The folder name is `YYYY-MM-DD_Name`. One example is `2026-11-26_Passkey_error`. The date is the local calendar date. The name is the argument to `new`. Turn each space in that name into `_` before the shell, so `dir` is one token and the path needs no quotes. After that, the name matches `[A-Za-z0-9][A-Za-z0-9_-]*`. A slash, a quote, or any other character outside that set prints `refused`. The folder name does not contain the conversation id.
+`$DIR` is an absolute folder path. Never join `root` to the repository or the agent cwd. Write and Read only that absolute path. The folder name is `YYYY-MM-DD_Name`. One example is `2026-11-26_Passkey_error`. The date is the local calendar date. The name is the argument to `new`. Turn each space in that name into `_` before the shell, so `dir` is one token and the path needs no quotes. After that, the name matches `[A-Za-z0-9][A-Za-z0-9_-]*`. A slash, a quote, or any other character outside that set prints `refused`. The folder name does not contain the conversation id.
 
 `new` requires the name. Pass that name as `dir`. `load` requires the folder name, one token. Pass that folder name as `dir`. An absolute path, a missing token, or a second token prints `refused`. `new` and `load` do not take a prompt. The message is only the command and that argument. Follow Common and Only the command, then stop.
 
@@ -72,9 +75,9 @@ Args, in order: `kind`, `root`, `date`, `dir`, `load`, `need`. `kind` is `new`, 
 The first stdout line decides the reply.
 
 - `refused` — print `refused` and stop.
-- `ok` — line 2 is the folder name, line 3 the clock and the span (`Nov 26, 07:02 PM | 4m 12s`), line 4 the prompt label (`Prompts 8 | Timestamps 12`). `$DIR` is `<root>/<line 2>`. The script writes line 3 under the folder name in `$DIR/TIMESTAMPS` before it prints. The first line is the folder name. One clock per line under that name. Newest first. The span is the open timer. `n/a` means `begin` did not run.
+- `ok` — line 2 is the folder name, line 3 the clock and the span (`Nov 26, 07:02 PM | 4m 12s`), line 4 the prompt label (`Prompts 8 | Timestamps 12`), line 5 the absolute `$DIR`. Copy line 5 for every Read and Write. Do not rebuild `$DIR` from cwd plus `root`. The script writes line 3 under the folder name in `$DIR/TIMESTAMPS` before it prints. The first line is the folder name. One clock per line under that name. Newest first. The span is the open timer. `n/a` means `begin` did not run.
 
-`new` creates `$DIR` as `<root>/<local YYYY-MM-DD>_<name>` and refuses when that folder exists. It does not use the conversation id. `load` uses the folder name from the message. `load` creates no folder. `load` requires a file only when the parameter is not `-`. `next` and `use` use the known folder name and require `need` when `need` is not `-`. The mode shell does not delete markdown.
+`new` creates `$DIR` as `<macos|linux>/<local YYYY-MM-DD>_<name>` and refuses when that folder exists. It does not use the conversation id. `load` uses the folder name from the message. `load` creates no folder. `load` requires a file only when the parameter is not `-`. `next` and `use` use the known folder name and require `need` when `need` is not `-`. The mode shell does not delete markdown.
 
 Stop the timer after this shell. The speaking message comes after `stop`. It does not run the shell again, it does not run `stop` again, and it does not open the jsonl. `[user]` is line 4. `[time]` is line 3. `[name]` is line 2. The clock is the current prompt. The span is the timer. Line 4 counts user messages in this conversation and clock lines in `TIMESTAMPS`. The folder name line is not a clock. Print line 4, then line 3. Do not compute a second clock, a second span, or a second count. Do not write `TIMESTAMPS` again.
 
@@ -135,6 +138,6 @@ In the file, put the answer in the first sentence after any required first line.
 
 `sect: file` writes one new file, `$DIR/NN.md`. `NN` is `01`, then `02`, in the order written. The first line is `# NN`, the file number alone (`# 01` in `01.md`). A blank line follows. The rest is the whole answer. That prose follows Writing style. Do not add another heading. Do not split the answer into more than one file. Do not change an earlier file. One speaking message writes that one file, then stops. Do not run test suites or test runners. Do not run rspec, QUnit, ember test, pnpm test, `sp rspec`, `sp exec test:browser`, dockerized test containers, or a retry loop around those. Do not start, stop, or probe containers. Do not run checksums, docker logs, or curl probes.
 
-`sect: heading` writes the caller's named file. H1 only. No frontmatter. No JSON. The first heading starts the file. A blank line follows every heading, and a blank line precedes every later heading. A heading keeps its number while it stays. The caller names the headings and the bodies. Prose in a body follows Writing style. Do not delete the markdown. One speaking message writes that file, then stops.
+`sect: heading` writes the caller's `file`. H1 only. No frontmatter. No JSON. The first heading starts the file. A blank line follows every heading, and a blank line precedes every later heading. A heading keeps its number while it stays. The caller names the headings and the bodies. Prose in a body follows Writing style. Do not delete the markdown. One speaking message writes that file, then stops.
 
 No other chat: no prose, code, findings, or summary. Put the answer in the file.
