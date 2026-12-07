@@ -1,6 +1,6 @@
 ---
 name: code-define
-description: "/code-define load <folder> or next <prompt>. Next: /code-refine next <prompt>."
+description: "/code-define load <folder>, next <prompt>, or use <prompt>. Next: /code-refine next <prompt>."
 disable-model-invocation: true
 ---
 
@@ -9,17 +9,18 @@ disable-model-invocation: true
 Call the Skill tool on the `markdown-mode` skill. That skill sets the folder, the ack, and the markdown file.
 Hard rule: Before any response in this mode, run the `markdown-mode` workflow. Then output only the ack or `refused`.
 ```
-verb: load | next
+verb: load | next | use
 root: areas/codes
 load: -
 need: 02-PRIORITIZE.md
 prev: code-prioritize
 curr: code-define
 next: code-refine
+use: bugbot-usage
 sect: heading
 ```
 
-`load` and `next` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/03-DEFINE.md`.
+`load`, `next`, and `use` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/03-DEFINE.md`.
 
 Do not implement. Do not re-investigate the codebase. Create that file when it is absent, including the toggle turn. When the user agrees to the intentions, or asks for them to be done, that is a write. Any wording counts. Read `$DIR/02-PRIORITIZE.md` and write each pin whose first line is `Resolved` into the intention it belongs to. Do not reopen it or list rejected options. A revision changes only the intentions the user changed. A turn that only runs commands writes nothing.
 

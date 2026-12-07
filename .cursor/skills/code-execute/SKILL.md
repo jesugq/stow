@@ -1,6 +1,6 @@
 ---
 name: code-execute
-description: "/code-execute load <folder> or next <prompt>."
+description: "/code-execute load <folder>, next <prompt>, or use <prompt>."
 disable-model-invocation: true
 ---
 
@@ -9,17 +9,18 @@ disable-model-invocation: true
 Call the Skill tool on the `markdown-mode` skill. That skill sets the folder, the ack, and the markdown file.
 Hard rule: Before any response in this mode, run the `markdown-mode` workflow. Then output only the ack or `refused`.
 ```
-verb: load | next
+verb: load | next | use
 root: areas/codes
 load: -
 need: 04-REFINE.md
 prev: code-refine
 curr: code-execute
 next: none
+use: bugbot-usage
 sect: heading
 ```
 
-`load` and `next` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/05-EXECUTE.md`.
+`load`, `next`, and `use` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/05-EXECUTE.md`.
 
 One message that asks for the work, or agrees to it, does the whole pass. Any wording counts. A turn that only runs commands writes nothing. Read `$DIR/03-DEFINE.md`, `$DIR/02-PRIORITIZE.md`, and `$DIR/04-REFINE.md` once. The code-define is what must become true and why. A code-prioritize pin whose first line is `Resolved` wins over a conflicting code-define sentence. No code-refine file means do not invent the architecture. A code-refine pin whose first line is `Resolved` is how to build. Follow it. Do not pick another way. If Linear needs auth or no Linear URL was provided, stop after `# AA`. If a code-refine pin is still `Blocking`, do not invent the choice, record the stop, and do only the work that does not depend on it. Those are the only stops. Do not stop between product headings.
 
@@ -31,11 +32,9 @@ These headings appear in this order:
 
 - `# AA` confirms Linear authentication and a Linear URL. In the `linear` MCP namespace, `needsAuth` means not authenticated. Record the URL when one was provided. If Linear is not authenticated or no URL was provided, refuse and stop this file after that heading.
 - `# AB` reads that issue and records which of its title, description, and comments the change may have missed.
-- `# AC` runs Bugbot. Follow the `review-bugbot` skill: `bugbot` subagent, `description: "Bugbot"`, `subagent_type: "bugbot"`, `run_in_background: false`, `Full Repository Path` set to the absolute git repository, `Diff: branch changes` unless the user asked for uncommitted changes only. Follow the fast-model ban. Record every finding and how to fix it. Do not apply the fixes in that heading.
+- `# AC` runs Bugbot only when this turn's `use` matched `bugbot-usage`. Follow that skill. Record every finding and how to fix it. Do not apply the fixes in that heading. When Bugbot did not run, write `Bugbot did not run`.
 - `# AD` checks the current branch for a commit whose message is `[ENG-1234] Issue Title ([#{ISSUE_ID}] #{ISSUE_TITLE})` using the Linear Issue Id from the URL (`[IDT-9999]` when the id is `IDT-9999`). That commit may sit anywhere on the branch: it need not be the first or the last. Later commits or a staging merge do not fail the check. The branch name need not match Linear's Issue Branch Name. Record a miss only if no commit on the branch uses that `[ISSUE_ID]` form.
 - `# AE` checks that `# AA` (Linear is authenticated and present), `# AB` (the change matches the scope of the issue, after the user's observations), `# AC` (Bugbot found no findings), and `# AD` (a `[ISSUE_ID]` commit exists on the branch) are fulfilled. If all are, write `Pull Request ready`. If any is not, write `Pull Request not ready` and the missing section ids.
 - `# AF` lists each test file this pass added or changed. Under each file, write a short description of what that file tests. Do not run those tests. Do not list the tests after the ack.
 
-Fast-model ban: this covers Bugbot and every other subagent this mode starts. Do not pass a `model` slug that contains `fast`. Do not pass `composer-2.5-fast`. Do not inherit a parent slug that contains `fast`. Strip `-fast` and pass that slug when the result is listed. `composer-2.5-fast` becomes `composer-2.5`. Do not launch the run when the stripped slug is not listed. Omit `model`, or pass `inherit`, when the parent slug does not contain `fast`.
-
-Do not run test suites or test runners. Do not run rspec, QUnit, ember test, pnpm test, `sp rspec`, `sp exec test:browser`, dockerized test containers, or a retry loop around those. Do not start, stop, or probe containers in order to test. Bugbot for `# AC` stays.
+Do not run test suites or test runners. Do not run rspec, QUnit, ember test, pnpm test, `sp rspec`, `sp exec test:browser`, dockerized test containers, or a retry loop around those. Do not start, stop, or probe containers in order to test. Bugbot for `# AC` stays when `use` selected it. Other subagents this mode starts must not use a `model` slug that contains `fast`, `max`, or `xhigh`. Omit `model`, or pass `inherit`, when the parent slug contains none of those tokens.

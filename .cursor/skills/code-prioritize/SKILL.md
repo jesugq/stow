@@ -1,6 +1,6 @@
 ---
 name: code-prioritize
-description: "/code-prioritize load <folder> or next <prompt>. Next: /code-define next <prompt>."
+description: "/code-prioritize load <folder>, next <prompt>, or use <prompt>. Next: /code-define next <prompt>."
 disable-model-invocation: true
 ---
 
@@ -9,17 +9,18 @@ disable-model-invocation: true
 Call the Skill tool on the `markdown-mode` skill. That skill sets the folder, the ack, and the markdown file.
 Hard rule: Before any response in this mode, run the `markdown-mode` workflow. Then output only the ack or `refused`.
 ```
-verb: load | next
+verb: load | next | use
 root: areas/codes
 load: -
 need: 01-DISCOVER.md
 prev: code-discover
 curr: code-prioritize
 next: code-define
+use: bugbot-usage
 sect: heading
 ```
 
-`load` and `next` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/02-PRIORITIZE.md`.
+`load`, `next`, and `use` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/02-PRIORITIZE.md`.
 
 A turn that opens, updates, or resolves an ambiguity edits that file. Create it only when it is absent. One ambiguity per heading. The heading is `# NN <5-10 word ambiguity>`. Change only the pins this turn opens, updates, or resolves. No board change: no ack and no file. A short ack that settles a pin is an edit.
 

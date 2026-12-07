@@ -1,6 +1,6 @@
 ---
 name: plan-execute
-description: "/plan-execute load <folder> or next <prompt>."
+description: "/plan-execute load <folder>, next <prompt>, or use <prompt>."
 disable-model-invocation: true
 ---
 
@@ -9,17 +9,18 @@ disable-model-invocation: true
 Call the Skill tool on the `markdown-mode` skill. That skill sets the folder, the ack, and the markdown file.
 Hard rule: Before any response in this mode, run the `markdown-mode` workflow. Then output only the ack or `refused`.
 ```
-verb: load | next
+verb: load | next | use
 root: areas/plans
 load: -
 need: 04-REFINE.md
 prev: plan-refine
 curr: plan-execute
 next: none
+use: bugbot-usage
 sect: heading
 ```
 
-`load` and `next` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/05-EXECUTE.md`.
+`load`, `next`, and `use` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/05-EXECUTE.md`.
 
 One message that asks for the document, or agrees to it, does the whole pass. Any wording counts. A turn that only runs commands writes nothing. Read `$DIR/03-DEFINE.md`, `$DIR/02-PRIORITIZE.md`, and `$DIR/04-REFINE.md` once. Resolved plan-prioritize pins override conflicting plan-define or plan-refine text.
 
@@ -28,6 +29,7 @@ Do not write partial final output in multiple passes unless the user asked for a
 The file structure is:
 - `# AA` readiness checks
 - document sections from the resolved plan
+- `# Bugbot` when this turn's `use` matched `bugbot-usage`
 - `# AZ` final readiness verdict
 
 `# AA` must verify:
@@ -83,4 +85,4 @@ Global writing guardrails:
 - Prefer omission over filler
 - Mark unknowns as `Unknown: ...`
 
-Fast-model ban: this covers Bugbot and every other subagent this mode starts. Do not pass a `model` slug that contains `fast`. Do not pass `composer-2.5-fast`. Do not inherit a parent slug that contains `fast`. Strip `-fast` and pass that slug when the result is listed. `composer-2.5-fast` becomes `composer-2.5`. Do not launch the run when the stripped slug is not listed. Omit `model`, or pass `inherit`, when the parent slug does not contain `fast`.
+When `use` matched `bugbot-usage`, follow that skill and write `# Bugbot` before `# AZ`. Other subagents this mode starts must not use a `model` slug that contains `fast`, `max`, or `xhigh`. Omit `model`, or pass `inherit`, when the parent slug contains none of those tokens.

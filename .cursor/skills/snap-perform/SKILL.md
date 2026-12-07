@@ -1,6 +1,6 @@
 ---
 name: snap-perform
-description: "/snap-perform new <name>, load <folder>, or next <prompt>. One conversation file."
+description: "/snap-perform new <name>, load <folder>, next <prompt>, or use <prompt>. One conversation file."
 disable-model-invocation: true
 ---
 
@@ -9,17 +9,18 @@ disable-model-invocation: true
 Call the Skill tool on the `markdown-mode` skill. That skill sets the folder, the ack, and the markdown file.
 Hard rule: Before any response in this mode, run the `markdown-mode` workflow. Then output only the ack or `refused`.
 ```
-verb: new | load | next
+verb: new | load | next | use
 root: areas/snaps
 load: -
 need: -
 prev: none
 curr: snap-perform
 next: none
+use: bugbot-usage
 sect: heading
 ```
 
-`new`, `load`, and `next` are accepted. `load` accepts the folder with no markdown file. A work message with no verb uses `count`. This mode's file is `$DIR/00-PERFORM.md`. `00` is the file number because no later mode follows this one. `prev` is `none`. `curr` is `snap-perform`. `next` is `none`.
+`new`, `load`, `next`, and `use` are accepted. `load` accepts the folder with no markdown file. A work message with no verb uses `count`. This mode's file is `$DIR/00-PERFORM.md`. `00` is the file number because no later mode follows this one. `prev` is `none`. `curr` is `snap-perform`. `next` is `none`.
 
 Create that file on the first substantive query and edit it after that. Read `$DIR/00-PERFORM.md` once when it exists. That file is the conversation. A later `load` continues from it.
 

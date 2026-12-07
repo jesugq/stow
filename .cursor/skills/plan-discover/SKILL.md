@@ -1,6 +1,6 @@
 ---
 name: plan-discover
-description: "/plan-discover new <name> or load <folder>. Next: /plan-prioritize next <prompt>."
+description: "/plan-discover new <name>, load <folder>, or use <prompt>. Next: /plan-prioritize next <prompt>."
 disable-model-invocation: true
 ---
 
@@ -9,17 +9,18 @@ disable-model-invocation: true
 Call the Skill tool on the `markdown-mode` skill. That skill sets the folder, the ack, and the markdown file.
 Hard rule: Before any response in this mode, run the `markdown-mode` workflow. Then output only the ack or `refused`.
 ```
-verb: new | load
+verb: new | load | use
 root: areas/plans
 load: -
 need: -
 prev: none
 curr: plan-discover
 next: plan-prioritize
+use: bugbot-usage
 sect: heading
 ```
 
-`new` and `load` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/01-DISCOVER.md`.
+`new`, `load`, and `use` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/01-DISCOVER.md`.
 
 Create that file on the first substantive query and edit it after that. Each heading is one finding that could change the documentation quality or direction. The heading is `# NN <5-10 word title>`. Add or replace only that heading. Do not rewrite an unchanged heading, and do not write the rest of the investigation.
 

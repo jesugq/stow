@@ -1,6 +1,6 @@
 ---
 name: plan-refine
-description: "/plan-refine load <folder> or next <prompt>. Next: /plan-execute next <prompt>."
+description: "/plan-refine load <folder>, next <prompt>, or use <prompt>. Next: /plan-execute next <prompt>."
 disable-model-invocation: true
 ---
 
@@ -9,17 +9,18 @@ disable-model-invocation: true
 Call the Skill tool on the `markdown-mode` skill. That skill sets the folder, the ack, and the markdown file.
 Hard rule: Before any response in this mode, run the `markdown-mode` workflow. Then output only the ack or `refused`.
 ```
-verb: load | next
+verb: load | next | use
 root: areas/plans
 load: -
 need: 03-DEFINE.md
 prev: plan-define
 curr: plan-refine
 next: plan-execute
+use: bugbot-usage
 sect: heading
 ```
 
-`load` and `next` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/04-REFINE.md`.
+`load`, `next`, and `use` are accepted. `load` accepts the folder name. A work message with no verb uses `count`. This mode's file is `$DIR/04-REFINE.md`.
 
 Do not write the final document in this mode. A turn that opens, updates, or resolves a writing choice edits that file. Create it only when it is absent. One choice per heading. The heading is `# NN <5-10 word choice>`. Change only the pins this turn opens, updates, or resolves. No board change: no ack and no file. A short ack that settles a pin is an edit.
 

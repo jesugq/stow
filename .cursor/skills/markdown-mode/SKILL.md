@@ -1,6 +1,6 @@
 ---
 name: markdown-mode
-description: "/markdown-mode new <name>, load <folder>, or next <prompt>."
+description: "/markdown-mode new <name>, load <folder>, next <prompt>, or use <prompt>."
 disable-model-invocation: true
 ---
 
@@ -17,26 +17,27 @@ python3 ~/.cursor/skills/markdown-mode/time.py begin
 
 `begin` prints `timer`. It records the start for this conversation. A later `begin` keeps that start. An interrupt keeps that start. The last thing you do is stop the timer. Run `stop` with `time.py` after the mode shell returns. `stop` clears the open timer. The ack uses the mode shell lines. `stop` does not change the ack. When you print `refused` and you do not run the mode shell, run `cancel` with `time.py`. `cancel` prints `timer` and clears the open timer.
 
-`/markdown-mode new`, `/markdown-mode load`, and `/markdown-mode next` run it with the direct parameters. `new` takes a name and creates a folder. `load` takes a folder name. A `load` value of `-` requires no markdown file. `next` takes a prompt and stays on the known `$DIR`. A verb with no argument prints `refused` and stops.
+`/markdown-mode new`, `/markdown-mode load`, `/markdown-mode next`, and `/markdown-mode use` run it with the direct parameters. `new` takes a name and creates a folder. `load` takes a folder name. A `load` value of `-` requires no markdown file. `next` and `use` take a prompt and stay on the known `$DIR`. A verb with no argument prints `refused` and stops.
 
 ## Parameters
 
 Direct commands use these values. A caller replaces the ones it names.
 
 ```
-verb: new | load | next
+verb: new | load | next | use
 root: ~/.cursor/markdown-mode
 load: -
 need: -
 prev: none
 curr: markdown
 next: none
+use: -
 sect: file
 ```
 
-`verb` is the word immediately after the mode command. `new`, `load`, and `next` are accepted. Anything else, including no word, prints `refused` and stops. That reply has no folder, no file, and no ack. A caller may accept a subset. A verb outside that subset is `refused`.
+`verb` is the word immediately after the mode command. `new`, `load`, `next`, and `use` are accepted. Anything else, including no word, prints `refused` and stops. That reply has no folder, no file, and no ack. A caller may accept a subset. A verb outside that subset is `refused`.
 
-`root` is the parent of the conversation folders. Callers write `areas/snaps`, `areas/codes`, or `areas/plans`. The mode shell uses `root` only to place the folder. Pass that string unchanged. `load` is `-`, or a file name the folder must contain. `-` requires no markdown file. `NN` means a file named `[0-9][0-9].md`. `need` is a markdown file `next` requires, or `-`. `prev` is the previous skill, or `none`. `curr` is the skill in use. `next` is the following skill, or `none`. `prev`, `curr`, and `next` use kebab-case. `[sdlc]` joins `prev`, `curr`, and `next` with ` -> `. Always print `[sdlc]`. `sect` is `file` or `heading`.
+`root` is the parent of the conversation folders. Callers write `areas/snaps`, `areas/codes`, or `areas/plans`. The mode shell uses `root` only to place the folder. Pass that string unchanged. `load` is `-`, or a file name the folder must contain. `-` requires no markdown file. `NN` means a file named `[0-9][0-9].md`. `need` is a markdown file `next` and `use` require, or `-`. `prev` is the previous skill, or `none`. `curr` is the skill in use. `next` is the following skill, or `none`. `prev`, `curr`, and `next` use kebab-case. `[sdlc]` joins `prev`, `curr`, and `next` with ` -> `. Always print `[sdlc]`. `use` is `-`, or kebab-case skill names joined by ` | `. `-` means no compatible skill. `sect` is `file` or `heading`.
 
 `$DIR` is `<root>/<folder>`. The folder name is `YYYY-MM-DD_Name`. One example is `2026-11-26_Passkey_error`. The date is the local calendar date. The name is the argument to `new`. Turn each space in that name into `_` before the shell, so `dir` is one token and the path needs no quotes. After that, the name matches `[A-Za-z0-9][A-Za-z0-9_-]*`. A slash, a quote, or any other character outside that set prints `refused`. The folder name does not contain the conversation id.
 
@@ -44,11 +45,15 @@ sect: file
 
 `next` requires the prompt. The prompt is every word after the verb. No prompt prints `refused` and does not run the shell. The prompt is the work. Follow Common and Work. `next` takes no folder. A folder written beside `next` does not count. `next` is allowed only when an earlier message in this conversation already set `$DIR` with `new` or `load`. The first user message cannot be `next`. Do not use a `[name]` line to discover a folder. No known `$DIR`: pass `-` as `dir`. Do not read the transcript to learn which verb ran.
 
-When the message is `new` or `load` plus its argument, follow Common and Only the command, then stop. Do not read Work. Do not write markdown for that message, including when the caller's skill describes a file. A `next` with a prompt follows Common and Work. The prompt is the message that asks for an answer.
+`use` requires the prompt the same way `next` does. No prompt prints `refused` and does not run the shell. `use` takes no folder. A folder written beside `use` does not count. `use` is allowed only when an earlier message in this conversation already set `$DIR` with `new` or `load`. The first user message cannot be `use`. No known `$DIR`: pass `-` as `dir`. Pass `kind` as `next`. The prompt is the work. It is not a skill name. Do not require the first word after `use` to be a skill. Match that prompt to one name in the caller's `use` list, in list order. First match wins. A name outside that list never matches. `use: -` never matches. No match prints `refused`, runs `cancel` when the mode shell did not run, and stops. Do not Read a skill to decide the match. Read the matched skill after `begin` and before the work that depends on it. Do not Read any other name from the list. Do not Read `bugbot-usage` for `new`, `load`, `next`, or `count`.
+
+`bugbot-usage` matches a prompt that asks to run Bugbot, review for bugs, or review the change with Bugbot. Later names on the list get a match rule in this file when a caller adds them.
+
+When the message is `new` or `load` plus its argument, follow Common and Only the command, then stop. Do not read Work. Do not write markdown for that message, including when the caller's skill describes a file. A `next` or `use` with a prompt follows Common and Work. The prompt is the message that asks for an answer. `use` still does the caller's work. Then it follows the matched skill.
 
 If the message contains more than one of `/markdown-mode`, `/code-discover`, `/code-prioritize`, `/code-define`, `/code-refine`, `/code-execute`, `/plan-discover`, `/plan-prioritize`, `/plan-define`, `/plan-refine`, `/plan-execute`, or `/snap-perform`, the last one is the caller for the whole message. Use that caller's parameters. Write that caller's file and print that ack. A caller may append lines after the ack only when its own skill says so.
 
-A folder this conversation already set stays `$DIR` until a later `new` or `load`. `next` keeps that folder. `next` does not set `$DIR` on its own.
+A folder this conversation already set stays `$DIR` until a later `new` or `load`. `next` and `use` keep that folder. They do not set `$DIR` on their own.
 
 ## Common
 
@@ -62,14 +67,14 @@ Run the mode shell before you stop the timer. Do not list the environment. Do no
 python3 ~/.cursor/skills/markdown-mode/mode.py <kind> <root> <date> <dir> <load> <need>
 ```
 
-Args, in order: `kind`, `root`, `date`, `dir`, `load`, `need`. `kind` is `new`, `load`, `next`, or `count`. `date` is the folder date for `new`, otherwise `-`. `dir` is the name for `new`, the folder name for `load`, `next`, and `count`, and `-` when `next` has no known `$DIR`. Pass `root` as the caller wrote it. `count` is the kind when this conversation already has `$DIR` and the message is work with no `new`, `load`, or `next`.
+Args, in order: `kind`, `root`, `date`, `dir`, `load`, `need`. `kind` is `new`, `load`, `next`, or `count`. `date` is the folder date for `new`, otherwise `-`. `dir` is the name for `new`, the folder name for `load`, `next`, `use`, and `count`, and `-` when `next` or `use` has no known `$DIR`. Pass `root` as the caller wrote it. Verb `use` passes `kind` as `next`. `count` is the kind when this conversation already has `$DIR` and the message is work with no `new`, `load`, `next`, or `use`.
 
 The first stdout line decides the reply.
 
 - `refused` — print `refused` and stop.
 - `ok` — line 2 is the folder name, line 3 the clock and the span (`Nov 26, 07:02 PM | 4m 12s`), line 4 the prompt label (`Prompts 8 | Timestamps 12`). `$DIR` is `<root>/<line 2>`. The script writes line 3 under the folder name in `$DIR/TIMESTAMPS` before it prints. The first line is the folder name. One clock per line under that name. Newest first. The span is the open timer. `n/a` means `begin` did not run.
 
-`new` creates `$DIR` as `<root>/<local YYYY-MM-DD>_<name>` and refuses when that folder exists. It does not use the conversation id. `load` uses the folder name from the message. `load` creates no folder. `load` requires a file only when the parameter is not `-`. `next` uses the known folder name and requires `need` when `need` is not `-`. The mode shell does not delete markdown.
+`new` creates `$DIR` as `<root>/<local YYYY-MM-DD>_<name>` and refuses when that folder exists. It does not use the conversation id. `load` uses the folder name from the message. `load` creates no folder. `load` requires a file only when the parameter is not `-`. `next` and `use` use the known folder name and require `need` when `need` is not `-`. The mode shell does not delete markdown.
 
 Stop the timer after this shell. The speaking message comes after `stop`. It does not run the shell again, it does not run `stop` again, and it does not open the jsonl. `[user]` is line 4. `[time]` is line 3. `[name]` is line 2. The clock is the current prompt. The span is the timer. Line 4 counts user messages in this conversation and clock lines in `TIMESTAMPS`. The folder name line is not a clock. Print line 4, then line 3. Do not compute a second clock, a second span, or a second count. Do not write `TIMESTAMPS` again.
 
