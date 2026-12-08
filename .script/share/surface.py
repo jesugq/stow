@@ -19,7 +19,7 @@ CAM = Path(__file__).resolve().parents[1] / "mouse" / "cam.py"
 # still ends the wait. Kitty documents this pair.
 QUERY = b"\033_Gi=31,s=1,v=1,a=q,q=0,t=d,f=24;AAAA\033\\"
 DA = b"\033[c"
-QUERY_WAIT = 1.0
+QUERY_WAIT = 0.5
 
 
 def _wezterm_name(value):
@@ -44,18 +44,15 @@ def _tmux_environment(name):
 
 
 def wezterm_host():
-    if _wezterm_name(os.environ.get("TERM_PROGRAM", "")):
-        return True
-    for key in ("WEZTERM_PANE", "WEZTERM_UNIX_SOCKET", "WEZTERM_EXECUTABLE"):
-        if os.environ.get(key):
-            return True
     # tmux sets TERM_PROGRAM=tmux in every pane. The session still keeps
     # the outer host. Do not read the global table. That table is the
     # first client, not this attach.
+    if _wezterm_name(os.environ.get("TERM_PROGRAM", "")):
+        return True
     if _wezterm_name(_tmux_environment("TERM_PROGRAM")):
         return True
     for key in ("WEZTERM_PANE", "WEZTERM_UNIX_SOCKET", "WEZTERM_EXECUTABLE"):
-        if _tmux_environment(key):
+        if os.environ.get(key) or _tmux_environment(key):
             return True
     return False
 

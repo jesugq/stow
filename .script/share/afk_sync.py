@@ -14,7 +14,6 @@ import sys
 import time
 
 TARGET_FPS = 120
-FRAME = 1.0 / TARGET_FPS
 SYNC_ON = "\033[?2026h"
 SYNC_OFF = "\033[?2026l"
 

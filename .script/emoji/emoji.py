@@ -2,13 +2,12 @@
 
 """Bouncing Slack emoji for the afk main pane.
 
-Ghostty and Kitty run this pane. Wezterm runs drift instead. Thirty
-images, each with its name and author drawn into the bitmap, move on
-the same 120 Hz clock as the thinking pane. Still images are one PNG.
-A GIF is uploaded as graphics-protocol frames. The wallpaper loop
-picks the frame. A new set of thirty replaces the old set every five
-minutes. The set appears when its images are ready, or after one
-second. The pointer watch lives in gol.py.
+Thirty images, each with its name and author drawn into the bitmap, move
+on the same 120 Hz clock as the thinking pane. Still images are one PNG.
+A GIF is uploaded as graphics-protocol frames. The wallpaper loop picks
+the frame. A new set of thirty replaces the old set every five minutes.
+The set appears when its images are ready, or after one second. The
+pointer watch lives in gol.py.
 """
 
 import base64

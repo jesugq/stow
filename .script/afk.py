@@ -120,15 +120,15 @@ def run_linux(argv):
     raise SystemExit(subprocess.call(argv))
 
 
-def run_macos(wallpaper, pane):
-    wall = subprocess.Popen(wallpaper)
+def run_macos(argv, pane):
+    main_pane = subprocess.Popen(argv)
     poll = subprocess.Popen(
-        [sys.executable, str(GOL), str(wall.pid), pane],
+        [sys.executable, str(GOL), str(main_pane.pid), pane],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    wall.wait()
+    main_pane.wait()
     poll.terminate()
     try:
         poll.wait(timeout=0.4)
@@ -146,11 +146,11 @@ def main():
         side,
         [THINKING, MESSAGES, NAMES, REASONING, PROTIPS],
     )
-    wallpaper = main_argv()
+    argv = main_argv()
     if not sys.platform.startswith("darwin"):
-        run_linux(wallpaper)
+        run_linux(argv)
         return
-    run_macos(wallpaper, pane)
+    run_macos(argv, pane)
 
 
 if __name__ == "__main__":
