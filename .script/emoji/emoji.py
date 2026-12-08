@@ -2,12 +2,13 @@
 
 """Bouncing Slack emoji for the afk main pane.
 
-Replaces drift. Thirty images, each with its name and author drawn into
-the bitmap, move on the same 120 Hz clock as the thinking pane. Still
-images are one PNG. A GIF is uploaded as graphics-protocol frames.
-The wallpaper loop picks the frame. A new set of thirty replaces the
-old set every five minutes. The set appears when its images are ready,
-or after one second. The pointer watch lives in gol.py.
+Ghostty and Kitty run this pane. Wezterm runs drift instead. Thirty
+images, each with its name and author drawn into the bitmap, move on
+the same 120 Hz clock as the thinking pane. Still images are one PNG.
+A GIF is uploaded as graphics-protocol frames. The wallpaper loop
+picks the frame. A new set of thirty replaces the old set every five
+minutes. The set appears when its images are ready, or after one
+second. The pointer watch lives in gol.py.
 """
 
 import base64
@@ -28,15 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "share"))
 
-from afk_sync import (
-    SYNC_OFF,
-    SYNC_ON,
-    TARGET_FPS,
-    FrameClock,
-    kitty_animation_ok,
-    kitty_apc_tmux_ok,
-    kitty_sync_passthrough_ok,
-)
+from afk_sync import SYNC_OFF, SYNC_ON, TARGET_FPS, FrameClock
 from PIL import Image, ImageDraw, ImageFont, ImageSequence
 
 ORIGIN = "https://emoji.slack-edge.com/"
@@ -122,12 +115,6 @@ class QuitKey:
         os.close(self.fd)
         self.fd = None
         self.settings = None
-
-
-def rows_for_host(rows):
-    if kitty_animation_ok():
-        return rows
-    return [row for row in rows if not row[0].lower().endswith(".gif")]
 
 
 def load_catalog(path):
@@ -399,8 +386,6 @@ class Terminal:
         self.out.write(data)
 
     def graphics(self, control, payload=None):
-        if not kitty_apc_tmux_ok():
-            return
         chunks = []
         if payload is None:
             chunks.append(f"\033_G{control},q=2\033\\".encode())
@@ -430,7 +415,7 @@ class Terminal:
     def upload(self, frames, image_id):
         png, duration, width, height = frames[0]
         self.graphics(f"a=t,f=100,i={image_id}", png)
-        if len(frames) == 1 or not kitty_animation_ok():
+        if len(frames) == 1:
             return width, height
         for png, gap, _width, _height in frames[1:]:
             self.graphics(f"a=f,f=100,i={image_id},z={gap}", png)
@@ -464,8 +449,6 @@ class Terminal:
         self.write_passthrough(self.place_bytes(image_id, col, row, x, y, z, cols, rows))
 
     def write_passthrough(self, blob):
-        if not kitty_apc_tmux_ok():
-            return
         if blob and self.tmux:
             blob = b"\033Ptmux;" + blob.replace(b"\033", b"\033\033") + b"\033\\"
         if blob:
@@ -479,8 +462,7 @@ class Terminal:
         each placement as it arrives. Each emoji keeps its own placement id.
         """
         blob = b"".join(commands)
-        if kitty_sync_passthrough_ok():
-            blob = SYNC_ON.encode() + blob + SYNC_OFF.encode()
+        blob = SYNC_ON.encode() + blob + SYNC_OFF.encode()
         self.write_passthrough(blob)
         if extra:
             self.out.write(extra)
@@ -939,7 +921,7 @@ def install(term, batch, play_w, play_h, name_font, author_font):
 def main():
     global _stop
     if not sys.stdout.isatty():
-        sys.stderr.write("emoji wallpaper: stdout is not a terminal\n")
+        sys.stderr.write("emoji: stdout is not a terminal\n")
         return 1
 
     out = sys.stdout.buffer
@@ -953,20 +935,13 @@ def main():
     fill_pane(out)
     out.flush()
     try:
-        if not kitty_apc_tmux_ok():
-            clock = FrameClock()
-            while not _stop:
-                if quit_key.pressed():
-                    break
-                clock.wait()
-            return 0
         catalog = ROOT / "emojis.js"
         if not catalog.is_file():
-            sys.stderr.write(f"emoji wallpaper: {catalog}: No such file or directory\n")
+            sys.stderr.write(f"emoji: {catalog}: No such file or directory\n")
             return 1
-        rows = rows_for_host(load_catalog(catalog))
+        rows = load_catalog(catalog)
         if len(rows) < 1:
-            sys.stderr.write(f"emoji wallpaper: {catalog}: no emoji rows\n")
+            sys.stderr.write(f"emoji: {catalog}: no emoji rows\n")
             return 1
         background = ROOT / "sp-green-background.png"
         background_id = None

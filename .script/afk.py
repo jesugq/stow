@@ -2,25 +2,22 @@
 
 """Start the afk panes after the host is known to be compatible.
 
-The kitty graphics query must return OK, except on hosts that never
-reply. Inside tmux the query is wrapped so the outer terminal can see
-it. tmux must own the session and must pass APC sequences through.
-macOS also needs camera access, because a pointer exit records video.
+Ghostty and Kitty run the emoji pane. Wezterm runs drift. tmux must own
+the session. Camera access is required on macOS. The emoji path also
+needs a kitty graphics reply.
 """
 
 import os
 import random
 import shlex
+import shutil
 import subprocess
 import sys
-import termios
-import time
-import tty
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "share"))
 
-from afk_sync import kitty_graphics_query_ok
+from surface import camera_permission, kitty_graphics, tmux_session, wezterm_host
 
 ROOT = Path(__file__).resolve().parent
 THINK = ROOT / "think"
@@ -28,15 +25,22 @@ MESSAGES = THINK / "actioning.txt"
 NAMES = THINK / "teammates.txt"
 REASONING = THINK / "reasoning.txt"
 PROTIPS = THINK / "protiping.txt"
-WALLPAPER = ROOT / "emoji" / "emoji_wallpaper.py"
+EMOJI = ROOT / "emoji" / "emoji.py"
 THINKING = THINK / "thinking_base.py"
 GOL = ROOT / "mouse" / "gol.py"
-CAM = ROOT / "mouse" / "cam.py"
-# a=q is the probe. q=0 asks for a reply. DA follows so a silent host
-# still ends the wait. Kitty documents this pair.
-QUERY = b"\033_Gi=31,s=1,v=1,a=q,q=0,t=d,f=24;AAAA\033\\"
-DA = b"\033[c"
-QUERY_WAIT = 1.0
+SCENES = (
+    "waveform",
+    "constellation",
+    "rain",
+    "particles",
+    "pipes",
+    "orrery",
+    "starfield",
+    "dvd",
+    "boids",
+    "bonsai",
+)
+THEMES = ("cosmic", "dracula", "catppuccin", "gruvbox", "mono", "rosepine")
 
 
 def fail(message):
@@ -53,73 +57,19 @@ def require_files():
 
 
 def require_tmux():
-    if not os.environ.get("TMUX"):
-        fail("start afk inside a tmux session")
-    try:
-        text = subprocess.check_output(
-            ["tmux", "show-options", "-gv", "allow-passthrough"],
-            text=True,
-            stderr=subprocess.DEVNULL,
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
+    if not tmux_session():
+        if not os.environ.get("TMUX"):
+            fail("start afk inside a tmux session")
         fail("tmux allow-passthrough is off")
-    if text not in {"on", "all"}:
-        fail("tmux allow-passthrough is off")
-
-
-def passthrough(blob):
-    if not os.environ.get("TMUX"):
-        return blob
-    return b"\033Ptmux;" + blob.replace(b"\033", b"\033\033") + b"\033\\"
-
-
-def kitty_graphics():
-    try:
-        fd = os.open("/dev/tty", os.O_RDWR | os.O_NOCTTY)
-    except OSError:
-        return False
-    old = termios.tcgetattr(fd)
-    try:
-        tty.setraw(fd, when=termios.TCSANOW)
-        attrs = termios.tcgetattr(fd)
-        attrs[6][termios.VMIN] = 0
-        attrs[6][termios.VTIME] = 0
-        termios.tcsetattr(fd, termios.TCSANOW, attrs)
-        os.write(fd, passthrough(QUERY + DA))
-        deadline = time.monotonic() + QUERY_WAIT
-        buf = b""
-        while time.monotonic() < deadline:
-            chunk = os.read(fd, 256)
-            if chunk:
-                buf += chunk
-                if b";OK" in buf:
-                    return True
-                if b"ERROR" in buf and b"\033_G" in buf:
-                    return False
-                if b"\033[?" in buf and buf.rstrip().endswith(b"c"):
-                    return False
-            else:
-                time.sleep(0.02)
-        return False
-    except OSError:
-        return False
-    finally:
-        termios.tcsetattr(fd, termios.TCSANOW, old)
-        os.close(fd)
 
 
 def require_graphics():
-    if not kitty_graphics_query_ok():
-        return
     if not kitty_graphics():
         fail("terminal does not support the kitty graphics protocol")
 
 
 def require_camera():
-    if sys.platform != "darwin":
-        return
-    result = subprocess.run([sys.executable, str(CAM), "authorize"])
-    if result.returncode != 0:
+    if not camera_permission():
         fail("camera access denied")
 
 
@@ -137,6 +87,33 @@ def pane_tmux_side(side, argv):
     ).strip()
     subprocess.run(["tmux", "select-pane", "-t", pane], check=False)
     return pane
+
+
+def drift_argv():
+    binary = shutil.which("drift")
+    if binary is None:
+        fail("drift: command not found")
+    scenes = list(SCENES)
+    random.shuffle(scenes)
+    theme = random.choice(THEMES)
+    return [
+        binary,
+        "--scene",
+        ",".join(scenes),
+        "--theme",
+        theme,
+        "--duration",
+        "10",
+        "--fps",
+        "120",
+    ]
+
+
+def main_argv():
+    if wezterm_host():
+        return drift_argv()
+    require_graphics()
+    return [sys.executable, str(EMOJI)]
 
 
 def run_linux(argv):
@@ -162,7 +139,6 @@ def run_macos(wallpaper, pane):
 
 def main():
     require_tmux()
-    require_graphics()
     require_camera()
     require_files()
     side = random.choice(("left", "right"))
@@ -170,7 +146,7 @@ def main():
         side,
         [THINKING, MESSAGES, NAMES, REASONING, PROTIPS],
     )
-    wallpaper = [sys.executable, str(WALLPAPER)]
+    wallpaper = main_argv()
     if not sys.platform.startswith("darwin"):
         run_linux(wallpaper)
         return

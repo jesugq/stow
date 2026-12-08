@@ -23,58 +23,6 @@ SYNC_OFF = "\033[?2026l"
 MOVE = 1
 
 
-def wezterm_host():
-    if os.environ.get("TERM_PROGRAM", "").lower() == "wezterm":
-        return True
-    for key in ("WEZTERM_PANE", "WEZTERM_UNIX_SOCKET", "WEZTERM_EXECUTABLE"):
-        if os.environ.get(key):
-            return True
-    return False
-
-
-def kitty_animation_ok():
-    """GIF frames (`a=f`) and animation control (`a=a`).
-
-    Delete when wezterm ships that support (`wezterm/wezterm#986`).
-    """
-    return not wezterm_host()
-
-
-def kitty_apc_tmux_ok():
-    """Direct `a=t` / `a=p` through tmux DCS passthrough.
-
-    Delete when wezterm ships Unicode placeholders for tmux
-    (`wezterm/wezterm#986`, `wezterm/wezterm#4531`).
-    """
-    if wezterm_host() and os.environ.get("TMUX"):
-        return False
-    return True
-
-
-def kitty_sync_passthrough_ok():
-    """Mode 2026 wrapped inside the tmux DCS.
-
-    Delete when wezterm accepts `?2026` in that wrap.
-    """
-    return not wezterm_host()
-
-
-def kitty_graphics_query_ok():
-    """Kitty `a=q` replies.
-
-    Delete when wezterm answers the graphics query.
-    """
-    return not wezterm_host()
-
-
-def kitty_shm_ok():
-    """Shared-memory transmit (`t=s`).
-
-    Delete when wezterm shm works. This script never sends `t=s`.
-    """
-    return not wezterm_host()
-
-
 class FrameClock:
     """Sleep until the next 120 Hz boundary on the system monotonic clock."""
 
