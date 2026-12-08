@@ -39,8 +39,17 @@ def main():
         return stop()
     if command == "status":
         return status()
-    sys.stderr.write("usage: cam start [seconds]|stop|status\n")
+    if command == "authorize":
+        return authorize()
+    sys.stderr.write("usage: cam start [seconds]|stop|status|authorize\n")
     return 2
+
+
+def authorize():
+    CACHE.mkdir(parents=True, exist_ok=True)
+    if not ensure_binary():
+        return 1
+    return subprocess.call([str(BINARY), "authorize"])
 
 
 def start():

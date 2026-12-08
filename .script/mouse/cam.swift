@@ -167,27 +167,41 @@ final class Recorder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
 
     private func authorize() throws {
-        switch AVCaptureDevice.authorizationStatus(for: .video) {
-        case .authorized:
-            return
-        case .notDetermined:
-            var granted = false
-            var answered = false
-            AVCaptureDevice.requestAccess(for: .video) { allowed in
-                granted = allowed
-                answered = true
-                CFRunLoopStop(CFRunLoopGetMain())
-            }
-            let deadline = Date().addingTimeInterval(60)
-            while !answered && Date() < deadline {
-                CFRunLoopRunInMode(.defaultMode, 0.2, false)
-            }
-            if !granted {
-                throw CaptureError(message: "camera access denied")
-            }
-        default:
+        try authorizeCamera()
+    }
+}
+
+func authorizeCamera() throws {
+    switch AVCaptureDevice.authorizationStatus(for: .video) {
+    case .authorized:
+        return
+    case .notDetermined:
+        var granted = false
+        var answered = false
+        AVCaptureDevice.requestAccess(for: .video) { allowed in
+            granted = allowed
+            answered = true
+            CFRunLoopStop(CFRunLoopGetMain())
+        }
+        let deadline = Date().addingTimeInterval(120)
+        while !answered && Date() < deadline {
+            CFRunLoopRunInMode(.defaultMode, 0.2, false)
+        }
+        if !granted {
             throw CaptureError(message: "camera access denied")
         }
+    default:
+        throw CaptureError(message: "camera access denied")
+    }
+}
+
+if CommandLine.arguments.count == 2, CommandLine.arguments[1] == "authorize" {
+    do {
+        try authorizeCamera()
+        exit(0)
+    } catch {
+        fputs("cam: \(error.localizedDescription)\n", stderr)
+        exit(1)
     }
 }
 

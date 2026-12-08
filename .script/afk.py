@@ -2,10 +2,10 @@
 
 """Start the afk panes after the host is known to be compatible.
 
-Wezterm crashes or hangs on the wallpaper graphics. This process refuses
-that terminal before it sends a protocol query. Ghostty and Kitty answer
-the query. tmux must own the session and must pass APC sequences through.
-macOS also needs camera access, because a pointer exit records video.
+The kitty graphics query must return OK. Inside tmux the query is wrapped
+so the outer terminal can see it. tmux must own the session and must pass
+APC sequences through. macOS also needs camera access, because a pointer
+exit records video.
 """
 
 import os
@@ -16,7 +16,6 @@ import sys
 import termios
 import time
 import tty
-from ctypes import c_char_p, c_int64, c_void_p, cdll
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -28,12 +27,12 @@ PROTIPS = THINK / "protiping.txt"
 WALLPAPER = ROOT / "emoji" / "emoji_wallpaper.py"
 THINKING = THINK / "thinking_base.py"
 GOL = ROOT / "mouse" / "gol.py"
-QUERY = b"\033_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\033\\"
-QUERY_WAIT = 0.5
-AUTH_DENIED = 2
-AUTH_RESTRICTED = 1
-AUTH_AUTHORIZED = 3
-AUTH_UNDETERMINED = 0
+CAM = ROOT / "mouse" / "cam.py"
+# a=q is the probe. q=0 asks for a reply. DA follows so a silent host
+# still ends the wait. Kitty documents this pair.
+QUERY = b"\033_Gi=31,s=1,v=1,a=q,q=0,t=d,f=24;AAAA\033\\"
+DA = b"\033[c"
+QUERY_WAIT = 1.0
 
 
 def fail(message):
@@ -64,14 +63,10 @@ def require_tmux():
         fail("tmux allow-passthrough is off")
 
 
-def wezterm_host():
-    program = os.environ.get("TERM_PROGRAM", "").lower()
-    if program == "wezterm":
-        return True
-    for key in ("WEZTERM_PANE", "WEZTERM_UNIX_SOCKET", "WEZTERM_EXECUTABLE"):
-        if os.environ.get(key):
-            return True
-    return False
+def passthrough(blob):
+    if not os.environ.get("TMUX"):
+        return blob
+    return b"\033Ptmux;" + blob.replace(b"\033", b"\033\033") + b"\033\\"
 
 
 def kitty_graphics():
@@ -86,15 +81,19 @@ def kitty_graphics():
         attrs[6][termios.VMIN] = 0
         attrs[6][termios.VTIME] = 0
         termios.tcsetattr(fd, termios.TCSANOW, attrs)
-        os.write(fd, QUERY)
+        os.write(fd, passthrough(QUERY + DA))
         deadline = time.monotonic() + QUERY_WAIT
         buf = b""
         while time.monotonic() < deadline:
             chunk = os.read(fd, 256)
             if chunk:
                 buf += chunk
-                if b"\033\\" in buf:
-                    return b";OK" in buf
+                if b";OK" in buf:
+                    return True
+                if b"ERROR" in buf and b"\033_G" in buf:
+                    return False
+                if b"\033[?" in buf and buf.rstrip().endswith(b"c"):
+                    return False
             else:
                 time.sleep(0.02)
         return False
@@ -106,48 +105,16 @@ def kitty_graphics():
 
 
 def require_graphics():
-    if wezterm_host():
-        fail("Wezterm hangs on kitty graphics; use Ghostty or Kitty")
     if not kitty_graphics():
         fail("terminal does not support the kitty graphics protocol")
-
-
-def camera_status():
-    cdll.LoadLibrary("/System/Library/Frameworks/Foundation.framework/Foundation")
-    cdll.LoadLibrary("/System/Library/Frameworks/AVFoundation.framework/AVFoundation")
-    objc = cdll.LoadLibrary("/usr/lib/libobjc.A.dylib")
-    objc.objc_getClass.restype = c_void_p
-    objc.objc_getClass.argtypes = [c_char_p]
-    objc.sel_registerName.restype = c_void_p
-    objc.sel_registerName.argtypes = [c_char_p]
-    send_str = objc.objc_msgSend
-    send_str.restype = c_void_p
-    send_str.argtypes = [c_void_p, c_void_p, c_char_p]
-    ns_string = objc.objc_getClass(b"NSString")
-    utf8 = objc.sel_registerName(b"stringWithUTF8String:")
-    media = send_str(ns_string, utf8, b"vide")
-    send_status = objc.objc_msgSend
-    send_status.restype = c_int64
-    send_status.argtypes = [c_void_p, c_void_p, c_void_p]
-    device = objc.objc_getClass(b"AVCaptureDevice")
-    selector = objc.sel_registerName(b"authorizationStatusForMediaType:")
-    return int(send_status(device, selector, media))
 
 
 def require_camera():
     if sys.platform != "darwin":
         return
-    try:
-        status = camera_status()
-    except OSError:
-        fail("camera permission could not be read")
-    if status == AUTH_AUTHORIZED:
-        return
-    if status == AUTH_UNDETERMINED:
-        fail("grant camera access to the terminal in System Settings, then retry")
-    if status in {AUTH_DENIED, AUTH_RESTRICTED}:
+    result = subprocess.run([sys.executable, str(CAM), "authorize"])
+    if result.returncode != 0:
         fail("camera access denied")
-    fail("camera permission could not be read")
 
 
 def pane_tmux_side(side, argv):
