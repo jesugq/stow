@@ -28,7 +28,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "share"))
 
-from afk_sync import SYNC_OFF, SYNC_ON, TARGET_FPS, FrameClock
+from afk_sync import (
+    SYNC_OFF,
+    SYNC_ON,
+    TARGET_FPS,
+    FrameClock,
+    kitty_animation_ok,
+    kitty_apc_tmux_ok,
+    kitty_sync_passthrough_ok,
+)
 from PIL import Image, ImageDraw, ImageFont, ImageSequence
 
 ORIGIN = "https://emoji.slack-edge.com/"
@@ -114,6 +122,12 @@ class QuitKey:
         os.close(self.fd)
         self.fd = None
         self.settings = None
+
+
+def rows_for_host(rows):
+    if kitty_animation_ok():
+        return rows
+    return [row for row in rows if not row[0].lower().endswith(".gif")]
 
 
 def load_catalog(path):
@@ -385,6 +399,8 @@ class Terminal:
         self.out.write(data)
 
     def graphics(self, control, payload=None):
+        if not kitty_apc_tmux_ok():
+            return
         chunks = []
         if payload is None:
             chunks.append(f"\033_G{control},q=2\033\\".encode())
@@ -414,7 +430,7 @@ class Terminal:
     def upload(self, frames, image_id):
         png, duration, width, height = frames[0]
         self.graphics(f"a=t,f=100,i={image_id}", png)
-        if len(frames) == 1:
+        if len(frames) == 1 or not kitty_animation_ok():
             return width, height
         for png, gap, _width, _height in frames[1:]:
             self.graphics(f"a=f,f=100,i={image_id},z={gap}", png)
@@ -448,6 +464,8 @@ class Terminal:
         self.write_passthrough(self.place_bytes(image_id, col, row, x, y, z, cols, rows))
 
     def write_passthrough(self, blob):
+        if not kitty_apc_tmux_ok():
+            return
         if blob and self.tmux:
             blob = b"\033Ptmux;" + blob.replace(b"\033", b"\033\033") + b"\033\\"
         if blob:
@@ -460,7 +478,9 @@ class Terminal:
         tmux sync and does not hold the passthrough. Ghostty then paints
         each placement as it arrives. Each emoji keeps its own placement id.
         """
-        blob = SYNC_ON.encode() + b"".join(commands) + SYNC_OFF.encode()
+        blob = b"".join(commands)
+        if kitty_sync_passthrough_ok():
+            blob = SYNC_ON.encode() + blob + SYNC_OFF.encode()
         self.write_passthrough(blob)
         if extra:
             self.out.write(extra)
@@ -918,14 +938,6 @@ def install(term, batch, play_w, play_h, name_font, author_font):
 
 def main():
     global _stop
-    catalog = ROOT / "emojis.js"
-    if not catalog.is_file():
-        sys.stderr.write(f"emoji wallpaper: {catalog}: No such file or directory\n")
-        return 1
-    rows = load_catalog(catalog)
-    if len(rows) < 1:
-        sys.stderr.write(f"emoji wallpaper: {catalog}: no emoji rows\n")
-        return 1
     if not sys.stdout.isatty():
         sys.stderr.write("emoji wallpaper: stdout is not a terminal\n")
         return 1
@@ -941,6 +953,21 @@ def main():
     fill_pane(out)
     out.flush()
     try:
+        if not kitty_apc_tmux_ok():
+            clock = FrameClock()
+            while not _stop:
+                if quit_key.pressed():
+                    break
+                clock.wait()
+            return 0
+        catalog = ROOT / "emojis.js"
+        if not catalog.is_file():
+            sys.stderr.write(f"emoji wallpaper: {catalog}: No such file or directory\n")
+            return 1
+        rows = rows_for_host(load_catalog(catalog))
+        if len(rows) < 1:
+            sys.stderr.write(f"emoji wallpaper: {catalog}: no emoji rows\n")
+            return 1
         background = ROOT / "sp-green-background.png"
         background_id = None
         background_image = None

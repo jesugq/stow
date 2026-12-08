@@ -2,10 +2,10 @@
 
 """Start the afk panes after the host is known to be compatible.
 
-The kitty graphics query must return OK. Inside tmux the query is wrapped
-so the outer terminal can see it. tmux must own the session and must pass
-APC sequences through. macOS also needs camera access, because a pointer
-exit records video.
+The kitty graphics query must return OK, except on hosts that never
+reply. Inside tmux the query is wrapped so the outer terminal can see
+it. tmux must own the session and must pass APC sequences through.
+macOS also needs camera access, because a pointer exit records video.
 """
 
 import os
@@ -17,6 +17,10 @@ import termios
 import time
 import tty
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "share"))
+
+from afk_sync import kitty_graphics_query_ok
 
 ROOT = Path(__file__).resolve().parent
 THINK = ROOT / "think"
@@ -105,6 +109,8 @@ def kitty_graphics():
 
 
 def require_graphics():
+    if not kitty_graphics_query_ok():
+        return
     if not kitty_graphics():
         fail("terminal does not support the kitty graphics protocol")
 
