@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Bugbot usage
 
-This skill has no folder, no timer, and no ack. markdown-mode already set those. Read this file only when the caller's `use` list matched `bugbot-usage`. Do not Read `review-bugbot`. Do not Read this file for `new`, `load`, `next`, or `count`.
+This skill has no folder, no timer, and no ack. markdown-mode already set those. Read this file when the caller's `use` list matched `bugbot-usage`, or when the caller is `code-execute` on the first work pass (`$DIR/05-EXECUTE.md` is absent, or that file has no `# AC` heading). Do not Read `review-bugbot`. Do not Read this file for `new` or `load`. Do not Read this file on a later `code-execute` `next` or `count`.
 
 ## Model ban
 
@@ -51,6 +51,8 @@ Custom Instructions: <only include this line when the user gave specific review 
 Default to `branch changes`. Use `uncommitted changes` when the user asked for uncommitted, local, dirty, or not-yet-committed changes.
 
 If a launched subagent fails before findings, retry once. Stop after that retry. Record the short error in the caller file.
+
+## Apply
 
 Do not fix findings unless the caller says to apply them. code-execute does not apply them in `# AC`.
 
