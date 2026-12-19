@@ -1,0 +1,22 @@
+session_name: config
+start_directory: ~/.config/
+windows:
+  - window_name: stow
+    panes:
+      - cd stow && lazygit
+  - window_name: stow
+    panes:
+      - cd stow && nvim
+  - window_name: stow
+    panes:
+      - cd stow && ai
+  - window_name: nvim
+    panes:
+      - cd nvim && lazygit
+  - window_name: nvim
+    panes:
+      - cd nvim && nvim
+  - window_name: nvim
+    panes:
+      - cd nvim && ai
+
